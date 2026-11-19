@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}Mi Carrito{% endblock %}
+
+{% block content %}
+<h1>Carrito de {{ user.username }}</h1>
+
+{% if items %}
+    <table class="tabla-carrito">
+        <thead>
+            <tr>
+                <th>Juego</th>
+                <th>Precio unitario</th>
+                <th>Cantidad</th>
+                <th>Subtotal</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in items %}
+                <tr>
+                    <td><a href="{% url 'catalogo:detalle_juego' item.juego.slug %}">{{ item.juego.titulo }}</a></td>
+                    <td>${{ item.juego.precio }}</td>
+                    <td>{{ item.cantidad }}</td>
+                    <td>${{ item.subtotal }}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <p><strong>Total de ítems:</strong> {{ carrito.total_items }}</p>
+    <p class="precio"><strong>Total a pagar:</strong> ${{ carrito.total_precio }}</p>
+{% else %}
+    <p>Tu carrito está vacío.</p>
+{% endif %}
+
+<p><a href="{% url 'catalogo:lista_juegos' %}" class="btn btn-secondary">Seguir explorando el catálogo</a></p>
+{% endblock %}

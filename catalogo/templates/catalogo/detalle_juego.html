@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block title %}{{ juego.titulo }}{% endblock %}
+
+{% block content %}
+<p><a href="{% url 'catalogo:lista_juegos' %}">← Volver al catálogo</a></p>
+
+<h1>{{ juego.titulo }}</h1>
+
+{% if juego.portada %}
+    <img src="{{ juego.portada.url }}" alt="{{ juego.titulo }}" class="detalle-img">
+{% endif %}
+
+<p class="precio">${{ juego.precio }}</p>
+<p><strong>Stock disponible:</strong> {{ juego.stock }}</p>
+{% if juego.categoria %}
+    <p><strong>Categoría:</strong> {{ juego.categoria.nombre }}</p>
+{% endif %}
+{% if juego.fecha_lanzamiento %}
+    <p><strong>Fecha de lanzamiento:</strong> {{ juego.fecha_lanzamiento }}</p>
+{% endif %}
+<p>
+    <strong>Plataformas:</strong>
+    {% for plat in juego.plataformas.all %}
+        {{ plat.nombre }}{% if not forloop.last %}, {% endif %}
+    {% empty %}
+        No especificada
+    {% endfor %}
+</p>
+<p>{{ juego.descripcion|linebreaks }}</p>
+
+<form action="{% url 'carrito:agregar' juego.id %}" method="post">
+    {% csrf_token %}
+    <button type="submit" class="btn" {% if juego.stock <= 0 %}disabled{% endif %}>
+        Agregar al carrito
+    </button>
+</form>
+{% endblock %}

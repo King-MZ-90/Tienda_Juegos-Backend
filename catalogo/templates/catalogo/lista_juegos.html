@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block title %}Catálogo de Juegos{% endblock %}
+
+{% block content %}
+<h1>Catálogo de Videojuegos</h1>
+
+<div class="meta-bar">
+    <p>
+        <strong>Categorías:</strong>
+        {% for cat in categorias %}
+            {{ cat.nombre }}{% if not forloop.last %}, {% endif %}
+        {% empty %}
+            Sin categorías aún.
+        {% endfor %}
+    </p>
+    <p>
+        <strong>Plataformas:</strong>
+        {% for plat in plataformas %}
+            {{ plat.nombre }}{% if not forloop.last %}, {% endif %}
+        {% empty %}
+            Sin plataformas aún.
+        {% endfor %}
+    </p>
+</div>
+
+<div class="juegos-grid">
+    {% for juego in juegos %}
+        <article class="juego-card">
+            <div>
+                {% if juego.portada %}
+                    <img src="{{ juego.portada.url }}" alt="{{ juego.titulo }}">
+                {% endif %}
+                <h2><a href="{% url 'catalogo:detalle_juego' juego.slug %}">{{ juego.titulo }}</a></h2>
+                <p class="precio">${{ juego.precio }}</p>
+                <p><strong>Stock:</strong> {{ juego.stock }}</p>
+                {% if juego.categoria %}
+                    <p><strong>Categoría:</strong> {{ juego.categoria.nombre }}</p>
+                {% endif %}
+                <p>
+                    <strong>Plataformas:</strong>
+                    {% for plat in juego.plataformas.all %}
+                        {{ plat.nombre }}{% if not forloop.last %}, {% endif %}
+                    {% empty %}
+                        No especificada
+                    {% endfor %}
+                </p>
+            </div>
+
+            <form action="{% url 'carrito:agregar' juego.id %}" method="post">
+                {% csrf_token %}
+                <button type="submit" class="btn" {% if juego.stock <= 0 %}disabled{% endif %}>
+                    Agregar al carrito
+                </button>
+            </form>
+        </article>
+    {% empty %}
+        <p>No hay juegos activos en el catálogo todavía. Puedes crear algunos en el <a href="{% url 'admin:index' %}">Admin</a>.</p>
+    {% endfor %}
+</div>
+{% endblock %}
