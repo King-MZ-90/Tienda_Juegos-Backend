@@ -1,0 +1,8 @@
+from django.apps import AppConfig
+
+class UsuariosConfig(AppConfig):
+    default_auto_field = "django.db.models.BigAutoField"
+    name = "usuarios"
+
+    def ready(self):
+        import usuarios.signals  # noqa: F401   (noqa = no quality assurance, code F401 = module imported but unused)
