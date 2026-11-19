@@ -1,6 +1,8 @@
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.db.models import F
-from django.shortcuts import get_object_or_404, redirect,render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from catalogo.models import Juego
@@ -23,14 +25,62 @@ def ver_carrito(request):
 @require_POST
 def agregar_al_carrito(request, juego_id):
     juego = get_object_or_404(Juego, id=juego_id, activo=True)
-    carrito, _ = Carrito.objects.get_or_create(usuario=request.user)
 
-    item, creado = ItemCarrito.objects.get_or_create(
+    if juego.stock <= 0:
+        messages.warning(request, f"{juego.titulo} no tiene stock disponible.")
+        return redirect("carrito:ver_carrito")
+
+    carrito, _ = Carrito.objects.get_or_create(usuario=request.user)
+    _, creado = ItemCarrito.objects.get_or_create(
         carrito=carrito,
         juego=juego,
         defaults={"cantidad": 1},
     )
-    if not creado:
-        ItemCarrito.objects.filter(pk=item.pk).update(cantidad=F("cantidad") + 1)
 
+    if creado:
+        messages.success(request, f"Se agregó {juego.titulo} al carrito.")
+    else:
+        messages.info(request, f"{juego.titulo} ya está en tu carrito (1 copia por persona).")
+
+    return redirect("carrito:ver_carrito")
+
+
+@login_required
+@require_POST
+def eliminar_item(request, item_id):
+    carrito, _ = Carrito.objects.get_or_create(usuario=request.user)
+    item = get_object_or_404(ItemCarrito, id=item_id, carrito=carrito)
+    titulo = item.juego.titulo
+    item.delete()
+
+    messages.info(request, f"Se quitó {titulo} del carrito.")
+    return redirect("carrito:ver_carrito")
+
+
+@login_required
+@require_POST
+def procesar_pago(request):
+    carrito, _ = Carrito.objects.get_or_create(usuario=request.user)
+    items = list(carrito.items.select_related("juego"))
+
+    if not items:
+        messages.warning(request, "Tu carrito está vacío.")
+        return redirect("carrito:ver_carrito")
+
+    with transaction.atomic():
+        for item in items:
+            juego = item.juego
+            if juego.stock < 1:
+                messages.error(
+                    request,
+                    f"No hay stock disponible para {juego.titulo}.",
+                )
+                return redirect("carrito:ver_carrito")
+
+        for item in items:
+            Juego.objects.filter(pk=item.juego.pk).update(stock=F("stock") - 1)
+
+        carrito.items.all().delete()
+
+    messages.success(request, "¡Pago realizado con éxito! Gracias por tu compra.")
     return redirect("carrito:ver_carrito")

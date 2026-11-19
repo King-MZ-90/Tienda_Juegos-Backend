@@ -1,38 +1,45 @@
 {% extends "base.html" %}
 
-{% block title %}{{ juego.titulo }}{% endblock %}
+{% block title %}Mi Carrito{% endblock %}
 
 {% block content %}
-<p><a href="{% url 'catalogo:lista_juegos' %}">← Volver al catálogo</a></p>
+<h1>Carrito de {{ user.username }}</h1>
 
-<h1>{{ juego.titulo }}</h1>
+{% if items %}
+    <table class="tabla-carrito">
+        <thead>
+            <tr>
+                <th>Juego</th>
+                <th>Precio</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in items %}
+                <tr>
+                    <td><a href="{% url 'catalogo:detalle_juego' item.juego.slug %}">{{ item.juego.titulo }}</a></td>
+                    <td>${{ item.juego.precio }}</td>
+                    <td>
+                        <form action="{% url 'carrito:eliminar' item.id %}" method="post" class="inline-form">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-secondary">Quitar</button>
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
 
-{% if juego.portada %}
-    <img src="{{ juego.portada.url }}" alt="{{ juego.titulo }}" class="detalle-img">
+    <p><strong>Total de juegos:</strong> {{ carrito.total_items }}</p>
+    <p class="precio"><strong>Total a pagar:</strong> ${{ carrito.total_precio }}</p>
+
+    <form action="{% url 'carrito:pagar' %}" method="post">
+        {% csrf_token %}
+        <button type="submit" class="btn">Pagar ahora</button>
+    </form>
+{% else %}
+    <p>Tu carrito está vacío.</p>
 {% endif %}
 
-<p class="precio">${{ juego.precio }}</p>
-<p><strong>Stock disponible:</strong> {{ juego.stock }}</p>
-{% if juego.categoria %}
-    <p><strong>Categoría:</strong> {{ juego.categoria.nombre }}</p>
-{% endif %}
-{% if juego.fecha_lanzamiento %}
-    <p><strong>Fecha de lanzamiento:</strong> {{ juego.fecha_lanzamiento }}</p>
-{% endif %}
-<p>
-    <strong>Plataformas:</strong>
-    {% for plat in juego.plataformas.all %}
-        {{ plat.nombre }}{% if not forloop.last %}, {% endif %}
-    {% empty %}
-        No especificada
-    {% endfor %}
-</p>
-<p>{{ juego.descripcion|linebreaks }}</p>
-
-<form action="{% url 'carrito:agregar' juego.id %}" method="post">
-    {% csrf_token %}
-    <button type="submit" class="btn" {% if juego.stock <= 0 %}disabled{% endif %}>
-        Agregar al carrito
-    </button>
-</form>
+<p><a href="{% url 'catalogo:lista_juegos' %}" class="btn btn-secondary">Seguir explorando el catálogo</a></p>
 {% endblock %}
