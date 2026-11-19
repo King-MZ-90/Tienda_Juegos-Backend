@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Mi Perfil{% endblock %}
+
+{% block content %}
+<h1>Perfil de {{ user.username }}</h1>
+
+{% if perfil.avatar %}
+    <img src="{{ perfil.avatar.url }}" alt="Avatar de {{ user.username }}" class="avatar-img">
+{% endif %}
+
+<p><strong>Usuario:</strong> {{ user.username }}</p>
+<p><strong>Correo:</strong> {{ user.email|default:"No registrado" }}</p>
+<p><strong>Gamertag:</strong> {{ perfil.gamertag|default:"Sin asignar" }}</p>
+<p><strong>Teléfono:</strong> {{ perfil.telefono|default:"Sin asignar" }}</p>
+{% endblock %}
