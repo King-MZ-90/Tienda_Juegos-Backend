@@ -1,0 +1,36 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es-cl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Tienda de Videojuegos{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+</head>
+<body>
+    <header class="site-header">
+        <nav class="nav-bar">
+            <div class="nav-links">
+                <a href="{% url 'catalogo:lista_juegos' %}">Catálogo</a>
+                <a href="{% url 'carrito:ver_carrito' %}">Carrito</a>
+                <a href="{% url 'admin:index' %}">Admin</a>
+            </div>
+            <div class="nav-links">
+                {% if user.is_authenticated %}
+                    <a href="{% url 'usuarios:perfil' %}">Perfil ({{ user.username }})</a>
+                    <form action="{% url 'usuarios:logout' %}" method="post" class="inline-form">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-secondary">Cerrar sesión</button>
+                    </form>
+                {% else %}
+                    <a href="{% url 'usuarios:login' %}">Iniciar sesión</a>
+                {% endif %}
+            </div>
+        </nav>
+    </header>
+
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>
