@@ -55,7 +55,12 @@
             </form>
         </article>
     {% empty %}
-        <p>No hay juegos activos en el catálogo todavía. Puedes crear algunos en el <a href="{% url 'admin:index' %}">Admin</a>.</p>
-    {% endfor %}
+        <p>
+            No hay juegos activos en el catálogo todavía.
+            {% if user.is_authenticated and user.is_staff %}
+                Puedes crear algunos en el <a href="{% url 'admin:index' %}">Admin</a>.
+            {% endif %}
+        </p>
+{% endfor %}
 </div>
 {% endblock %}

@@ -10,9 +10,8 @@
         <thead>
             <tr>
                 <th>Juego</th>
-                <th>Precio unitario</th>
-                <th>Cantidad</th>
-                <th>Subtotal</th>
+                <th>Precio</th>
+                <th>Acciones</th>
             </tr>
         </thead>
         <tbody>
@@ -20,15 +19,24 @@
                 <tr>
                     <td><a href="{% url 'catalogo:detalle_juego' item.juego.slug %}">{{ item.juego.titulo }}</a></td>
                     <td>${{ item.juego.precio }}</td>
-                    <td>{{ item.cantidad }}</td>
-                    <td>${{ item.subtotal }}</td>
+                    <td>
+                        <form action="{% url 'carrito:eliminar' item.id %}" method="post" class="inline-form">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-secondary">Quitar</button>
+                        </form>
+                    </td>
                 </tr>
             {% endfor %}
         </tbody>
     </table>
 
-    <p><strong>Total de ítems:</strong> {{ carrito.total_items }}</p>
+    <p><strong>Total de juegos:</strong> {{ carrito.total_items }}</p>
     <p class="precio"><strong>Total a pagar:</strong> ${{ carrito.total_precio }}</p>
+
+    <form action="{% url 'carrito:pagar' %}" method="post">
+        {% csrf_token %}
+        <button type="submit" class="btn">Pagar ahora</button>
+    </form>
 {% else %}
     <p>Tu carrito está vacío.</p>
 {% endif %}
