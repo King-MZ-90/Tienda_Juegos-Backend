@@ -135,6 +135,8 @@ MAILERS = {
     },
 }
 
+LOGIN_URL = "login"
+
 LOGIN_REDIRECT_URL = "catalogo:lista_juegos"
 
 LOGOUT_REDIRECT_URL = "catalogo:lista_juegos"

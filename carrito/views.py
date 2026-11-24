@@ -76,23 +76,36 @@ def procesar_pago(request):
     items = list(carrito.items.select_related("juego"))
 
     if not items:
-        messages.warning(request, "Tu carrito está vacío.")
+        messages.info(request, "Tu carrito está vacío.")
         return redirect("carrito:ver_carrito")
 
     with transaction.atomic():
+        juego_ids = [item.juego_id for item in items]
+        juegos_bloqueados = {
+            juego.id: juego
+            for juego in Juego.objects.select_for_update().filter(id__in=juego_ids)
+        }
+
+        no_disponibles = []
         for item in items:
-            juego = item.juego
-            if juego.stock < 1:
-                messages.error(
-                    request,
-                    f"No hay stock disponible para {juego.titulo}.",
-                )
-                return redirect("carrito:ver_carrito")
+            juego = juegos_bloqueados.get(item.juego_id)
+            if not juego or not juego.activo or juego.stock < item.cantidad:
+                no_disponibles.append(item.juego.titulo)
+
+        if no_disponibles:
+            juegos_str = ", ".join(no_disponibles)
+            messages.warning(
+                request,
+                f"No se pudo procesar el pago porque ya no hay stock o disponibilidad para: {juegos_str}.",
+            )
+            return redirect("carrito:ver_carrito")
 
         for item in items:
-            Juego.objects.filter(pk=item.juego.pk).update(stock=F("stock") - 1)
+            juego = juegos_bloqueados[item.juego_id]
+            juego.stock = F("stock") - item.cantidad
+            juego.save(update_fields=["stock"])
 
         carrito.items.all().delete()
 
-    messages.success(request, "¡Pago realizado con éxito! Gracias por tu compra.")
-    return redirect("carrito:ver_carrito")
+    messages.success(request, "¡Compra realizada con éxito!")
+    return redirect("catalogo:lista_juegos")
