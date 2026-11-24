@@ -3,11 +3,23 @@ from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import F
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from catalogo.models import Juego
 
 from .models import Carrito, ItemCarrito
+
+
+def _redirigir_a_origen(request):
+    referer = request.META.get("HTTP_REFERER")
+    if referer and url_has_allowed_host_and_scheme(
+        url=referer,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return redirect(referer)
+    return redirect("catalogo:lista_juegos")
 
 
 @login_required
@@ -28,7 +40,7 @@ def agregar_al_carrito(request, juego_id):
 
     if juego.stock <= 0:
         messages.warning(request, f"{juego.titulo} no tiene stock disponible.")
-        return redirect("carrito:ver_carrito")
+        return _redirigir_a_origen(request)
 
     carrito, _ = Carrito.objects.get_or_create(usuario=request.user)
     _, creado = ItemCarrito.objects.get_or_create(
@@ -42,7 +54,7 @@ def agregar_al_carrito(request, juego_id):
     else:
         messages.info(request, f"{juego.titulo} ya está en tu carrito (1 copia por persona).")
 
-    return redirect("carrito:ver_carrito")
+    return _redirigir_a_origen(request)
 
 
 @login_required

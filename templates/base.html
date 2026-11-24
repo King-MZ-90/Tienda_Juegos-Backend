@@ -12,7 +12,10 @@
         <nav class="nav-bar">
             <div class="nav-links">
                 <a href="{% url 'catalogo:lista_juegos' %}">Catálogo</a>
-                <a href="{% url 'carrito:ver_carrito' %}">Carrito</a>
+                <a href="{% url 'carrito:ver_carrito' %}" class="nav-carrito" title="Ir al carrito">
+                    <span class="icono-carrito" aria-hidden="true">🛒</span>
+                    <span>Carrito</span>
+                </a>
                 {% if user.is_authenticated and user.is_staff %}
                     <a href="{% url 'admin:index' %}">Admin</a>
                 {% endif %}
