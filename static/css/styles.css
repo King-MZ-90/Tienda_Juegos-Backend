@@ -321,3 +321,33 @@ a:hover {
     opacity: 0.85;
     margin: 0.15rem 0;
 }
+
+.form-card {
+    max-width: 440px;
+    margin: 1.5rem auto;
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    padding: 1.5rem;
+    border-radius: 10px;
+}
+
+.formulario-auth p {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin-bottom: 1rem;
+}
+
+.formulario-auth input {
+    padding: 0.55rem 0.75rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background-color: var(--bg);
+    color: var(--text);
+}
+
+.formulario-auth ul.errorlist,
+.formulario-auth .helptext {
+    font-size: 0.82rem;
+    opacity: 0.85;
+}

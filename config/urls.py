@@ -22,9 +22,10 @@ from django.urls import include, path
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    path("", include("catalogo.urls")),
+    path("cuentas/", include("django.contrib.auth.urls")),
     path("usuarios/", include("usuarios.urls")),
     path("carrito/", include("carrito.urls")),
+    path("", include("catalogo.urls")),
 ]
 
 if settings.DEBUG:
