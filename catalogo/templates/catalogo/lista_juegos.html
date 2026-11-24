@@ -71,6 +71,10 @@
                 <a href="{% url 'catalogo:detalle_juego' juego.slug %}">
                     <img src="{{ juego.portada.url }}" alt="{{ juego.titulo }}" class="juego-portada">
                 </a>
+            {% else %}
+                <a href="{% url 'catalogo:detalle_juego' juego.slug %}" class="sin-portada-link">
+                    <div class="sin-portada">Sin portada</div>
+                </a>
             {% endif %}
 
             <h2><a href="{% url 'catalogo:detalle_juego' juego.slug %}">{{ juego.titulo }}</a></h2>
