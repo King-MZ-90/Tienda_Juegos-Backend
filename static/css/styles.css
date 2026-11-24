@@ -386,3 +386,31 @@ a:hover {
 .detalle-acciones {
     margin-top: 0.5rem;
 }
+
+.juego-portada {
+    width: 100%;
+    height: 240px;
+    object-fit: cover;
+    border-radius: 8px;
+    display: block;
+}
+
+.sin-portada-link {
+    text-decoration: none;
+    color: inherit;
+    display: block;
+}
+
+.sin-portada {
+    width: 100%;
+    height: 240px;
+    border-radius: 8px;
+    border: 1px dashed rgba(255, 255, 255, 0.25);
+    background-color: rgba(255, 255, 255, 0.04);
+    color: rgba(255, 255, 255, 0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
