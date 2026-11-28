@@ -6,25 +6,6 @@
 <section class="catalogo-header">
     <h1>{{ titulo_seccion|default:"Catálogo de Videojuegos" }}</h1>
 
-    <div class="catalogo-filtros-meta">
-        <p>
-            <strong>Categorías:</strong>
-            {% for cat in categorias %}
-                <a href="?categoria={{ cat.slug }}{% if q %}&q={{ q }}{% endif %}{% if plataforma_activa %}&plataforma={{ plataforma_activa }}{% endif %}">{{ cat.nombre }}</a>{% if not forloop.last %}, {% endif %}
-            {% empty %}
-                Sin categorías
-            {% endfor %}
-        </p>
-        <p>
-            <strong>Plataformas:</strong>
-            {% for plat in plataformas %}
-                <a href="?plataforma={{ plat.slug }}{% if q %}&q={{ q }}{% endif %}{% if categoria_activa %}&categoria={{ categoria_activa }}{% endif %}">{{ plat.nombre }}</a>{% if not forloop.last %}, {% endif %}
-            {% empty %}
-                Sin plataformas
-            {% endfor %}
-        </p>
-    </div>
-
     <form method="get" class="filtros-form">
         <input
             type="text"
@@ -82,7 +63,16 @@
                 <a href="{% url 'catalogo:detalle_juego' juego.slug %}">{{ juego.titulo }}</a>
             </h2>
 
-            <p class="precio">${{ juego.precio }}</p>
+            {% if juego.tiene_descuento %}
+                <div class="precio-bloque">
+                    <span class="badge-descuento">-{{ juego.descuento_porcentaje }}%</span>
+                    <span class="precio-original">${{ juego.precio }}</span>
+                    <span class="precio">${{ juego.precio_final }}</span>
+                </div>
+            {% else %}
+                <p class="precio">${{ juego.precio }}</p>
+            {% endif %}
+
             <p><strong>Stock:</strong> {{ juego.stock }}</p>
 
             {% if juego.tipo_producto == "fisico" %}
@@ -99,21 +89,17 @@
                 <p><strong>Categoría:</strong> {{ juego.categoria|default:"Sin categoría" }}</p>
                 <p>
                     <strong>Plataformas:</strong>
-                    {% for p in juego.plataformas.all %}
-                        {{ p.nombre }}{% if not forloop.last %}, {% endif %}
-                    {% empty %}
-                        N/A
-                    {% endfor %}
+                    {% for p in juego.plataformas.all %}{{ p.nombre }}{% if not forloop.last %}, {% endif %}{% empty %}N/A{% endfor %}
                 </p>
             {% endif %}
 
             {% if juego.stock > 0 and juego.activo %}
-                <form method="post" action="{% url 'carrito:agregar' juego.id %}">
+                <form method="post" action="{% url 'carrito:agregar' juego.id %}" class="form-agregar-carrito">
                     {% csrf_token %}
-                    <button type="submit">Agregar al carrito</button>
+                    <button type="submit" class="btn">Agregar al carrito</button>
                 </form>
             {% else %}
-                <button type="button" disabled>Sin stock</button>
+                <button type="button" class="btn" disabled>Sin stock</button>
             {% endif %}
         </article>
     {% empty %}

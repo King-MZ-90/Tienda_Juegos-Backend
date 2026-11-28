@@ -57,5 +57,9 @@ class ItemCarrito(models.Model):
         return f"{self.cantidad} x {self.juego.titulo}"
 
     @property
+    def precio_unitario(self):
+        return self.juego.precio_final
+
+    @property
     def subtotal(self):
-        return self.juego.precio * self.cantidad
+        return self.juego.precio_final * self.cantidad
