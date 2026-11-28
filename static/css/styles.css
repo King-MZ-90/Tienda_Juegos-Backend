@@ -34,13 +34,22 @@ a:hover {
 }
 
 /* =========================================
-   BARRA DE NAVEGACIÓN Y DROPDOWNS
+   BARRA DE NAVEGACIÓN (2 FILAS) Y DROPDOWNS
    ========================================= */
 .site-header,
 .navbar {
     background-color: var(--surface);
     border-bottom: 1px solid var(--border);
-    padding: 0.9rem 1.5rem;
+}
+
+.navbar-top {
+    padding: 0.85rem 1.5rem;
+}
+
+.navbar-sub {
+    background-color: var(--surface-soft);
+    border-top: 1px solid var(--border);
+    padding: 0.55rem 1.5rem;
 }
 
 .nav-bar,
@@ -54,9 +63,15 @@ a:hover {
     gap: 1rem;
 }
 
+.navbar-sub-inner {
+    width: 100%;
+}
+
 .nav-links,
 .navbar-left,
-.navbar-right {
+.navbar-right,
+.navbar-sub-left,
+.navbar-sub-right {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -74,6 +89,10 @@ a:hover {
     text-decoration: none;
 }
 
+.nav-carrito-link {
+    font-weight: 600;
+}
+
 .nav-dropdown {
     position: relative;
     display: inline-flex;
@@ -81,7 +100,7 @@ a:hover {
 }
 
 .nav-dropdown-btn {
-    background-color: var(--surface-soft);
+    background-color: var(--surface);
     border: 1px solid var(--border);
     color: var(--text);
     font: inherit;
@@ -192,7 +211,7 @@ a:hover {
 }
 
 /* =========================================
-   BOTONES Y BADGES
+   BOTONES, BADGES Y DESCUENTOS
    ========================================= */
 .btn,
 .btn-logout {
@@ -204,6 +223,7 @@ a:hover {
     padding: 0.5rem 0.9rem;
     cursor: pointer;
     display: inline-block;
+    text-decoration: none;
 }
 
 .btn:hover:not(:disabled),
@@ -248,6 +268,29 @@ a:hover {
 .badge-agotado {
     background-color: rgba(239, 68, 68, 0.18);
     color: #f87171;
+}
+
+.precio-bloque {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin: 0.25rem 0;
+}
+
+.badge-descuento {
+    background-color: var(--success);
+    color: #052e16;
+    font-weight: 700;
+    font-size: 0.85rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 6px;
+}
+
+.precio-original {
+    color: var(--muted);
+    text-decoration: line-through;
+    font-size: 0.9rem;
 }
 
 /* =========================================
@@ -445,6 +488,112 @@ a:hover {
     border: 1px solid var(--border);
     background-color: var(--bg);
     color: var(--text);
+}
+
+/* =========================================
+   MODAL ESTILO STEAM ("¡AÑADIDO A TU CARRO!")
+   ========================================= */
+.modal-steam-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.8);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    z-index: 2000;
+}
+
+.modal-steam-backdrop.activo {
+    display: flex;
+}
+
+.modal-steam {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    max-width: 580px;
+    width: 100%;
+    padding: 1.25rem 1.4rem;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+}
+
+.modal-steam-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+}
+
+.modal-steam-header h3 {
+    margin: 0;
+    font-size: 1.15rem;
+    color: var(--accent);
+}
+
+.modal-steam-close {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-size: 1.4rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0.15rem 0.4rem;
+}
+
+.modal-steam-close:hover {
+    color: var(--text);
+}
+
+.modal-steam-body {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    padding: 0.9rem;
+    border-radius: 10px;
+    margin-bottom: 1.25rem;
+}
+
+.modal-steam-product {
+    display: flex;
+    gap: 0.9rem;
+    align-items: center;
+}
+
+.modal-steam-img {
+    width: 110px;
+    height: 75px;
+    object-fit: cover;
+    border-radius: 6px;
+    background: var(--bg);
+    flex-shrink: 0;
+}
+
+.modal-steam-titulo {
+    margin: 0 0 0.25rem;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.modal-steam-sub {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--muted);
+}
+
+.modal-steam-precio-box {
+    text-align: right;
+}
+
+.modal-steam-actions {
+    display: flex;
+    gap: 0.75rem;
+    justify-content: flex-end;
+    flex-wrap: wrap;
 }
 
 /* =========================================

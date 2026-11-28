@@ -1,3 +1,6 @@
+from decimal import Decimal, ROUND_HALF_UP
+
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils.text import slugify
 
@@ -45,6 +48,11 @@ class Juego(models.Model):
     slug = models.SlugField(max_length=170, unique=True, blank=True)
     descripcion = models.TextField(blank=True)
     precio = models.DecimalField(max_digits=10, decimal_places=2)
+    descuento_porcentaje = models.PositiveSmallIntegerField(
+        default=0,
+        validators=[MinValueValidator(0), MaxValueValidator(90)],
+        help_text="Porcentaje de descuento (0 a 90). 0 = sin descuento.",
+    )
     stock = models.PositiveIntegerField(default=0)
     portada = models.ImageField(upload_to="portadas/", blank=True, null=True)
     tipo_producto = models.CharField(
@@ -72,6 +80,18 @@ class Juego(models.Model):
 
     class Meta:
         ordering = ["-creado_en"]
+
+    @property
+    def tiene_descuento(self):
+        return bool(self.descuento_porcentaje and self.descuento_porcentaje > 0)
+
+    @property
+    def precio_final(self):
+        precio_base = Decimal(str(self.precio))
+        if not self.tiene_descuento:
+            return precio_base.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        factor = (Decimal("100") - Decimal(str(self.descuento_porcentaje))) / Decimal("100")
+        return (precio_base * factor).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     def save(self, *args, **kwargs):
         if not self.slug:
