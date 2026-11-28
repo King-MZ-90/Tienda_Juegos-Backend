@@ -2,7 +2,9 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import F
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
@@ -36,10 +38,14 @@ def ver_carrito(request):
 @login_required
 @require_POST
 def agregar_al_carrito(request, juego_id):
+    es_ajax = request.headers.get("x-requested-with") == "XMLHttpRequest"
     juego = get_object_or_404(Juego, id=juego_id, activo=True)
 
     if juego.stock <= 0:
-        messages.warning(request, f"{juego.titulo} no tiene stock disponible.")
+        mensaje = f"{juego.titulo} no tiene stock disponible."
+        if es_ajax:
+            return JsonResponse({"ok": False, "mensaje": mensaje}, status=400)
+        messages.warning(request, mensaje)
         return _redirigir_a_origen(request)
 
     carrito, _ = Carrito.objects.get_or_create(usuario=request.user)
@@ -50,9 +56,30 @@ def agregar_al_carrito(request, juego_id):
     )
 
     if creado:
-        messages.success(request, f"Se agregó {juego.titulo} al carrito.")
+        mensaje = f"Se agregó {juego.titulo} al carrito."
+        if not es_ajax:
+            messages.success(request, mensaje)
     else:
-        messages.info(request, f"{juego.titulo} ya está en tu carrito (1 copia por persona).")
+        mensaje = f"{juego.titulo} ya está en tu carrito (1 copia por persona)."
+        if not es_ajax:
+            messages.info(request, mensaje)
+
+    if es_ajax:
+        return JsonResponse(
+            {
+                "ok": True,
+                "creado": creado,
+                "mensaje": mensaje,
+                "titulo": juego.titulo,
+                "tipo_label": juego.get_tipo_producto_display(),
+                "portada_url": juego.portada.url if juego.portada else "",
+                "descuento_porcentaje": juego.descuento_porcentaje,
+                "precio_original": str(juego.precio),
+                "precio_final": str(juego.precio_final),
+                "total_items": carrito.total_items,
+                "carrito_url": reverse("carrito:ver_carrito"),
+            }
+        )
 
     return _redirigir_a_origen(request)
 
