@@ -1,58 +1,59 @@
 {% extends "base.html" %}
 
-{% block title %}Catálogo de Videojuegos{% endblock %}
+{% block title %}{{ titulo_seccion|default:"Catálogo de Videojuegos" }}{% endblock %}
 
 {% block content %}
-<h1>Catálogo de Videojuegos</h1>
+<section class="catalogo-header">
+    <h1>{{ titulo_seccion|default:"Catálogo de Videojuegos" }}</h1>
 
-<div class="resumen-taxonomias">
-    <p>
-        <strong>Categorías:</strong>
-        {% for cat in categorias %}
-            <a href="?categoria={{ cat.slug }}">{{ cat.nombre }}</a>{% if not forloop.last %}, {% endif %}
-        {% empty %}
-            Sin categorías
-        {% endfor %}
-    </p>
-    <p>
-        <strong>Plataformas:</strong>
-        {% for plat in plataformas %}
-            <a href="?plataforma={{ plat.slug }}">{{ plat.nombre }}</a>{% if not forloop.last %}, {% endif %}
-        {% empty %}
-            Sin plataformas
-        {% endfor %}
-    </p>
-</div>
+    <div class="catalogo-filtros-meta">
+        <p>
+            <strong>Categorías:</strong>
+            {% for cat in categorias %}
+                <a href="?categoria={{ cat.slug }}{% if q %}&q={{ q }}{% endif %}{% if plataforma_activa %}&plataforma={{ plataforma_activa }}{% endif %}">{{ cat.nombre }}</a>{% if not forloop.last %}, {% endif %}
+            {% empty %}
+                Sin categorías
+            {% endfor %}
+        </p>
+        <p>
+            <strong>Plataformas:</strong>
+            {% for plat in plataformas %}
+                <a href="?plataforma={{ plat.slug }}{% if q %}&q={{ q }}{% endif %}{% if categoria_activa %}&categoria={{ categoria_activa }}{% endif %}">{{ plat.nombre }}</a>{% if not forloop.last %}, {% endif %}
+            {% empty %}
+                Sin plataformas
+            {% endfor %}
+        </p>
+    </div>
 
-<form method="get" class="barra-filtros">
-    <input
-        type="search"
-        name="q"
-        value="{{ q }}"
-        placeholder="Buscar videojuego..."
-        class="input-buscar"
-    >
-    <select name="categoria" class="select-filtro">
-        <option value="">Todas las categorías</option>
-        {% for cat in categorias %}
-            <option value="{{ cat.slug }}" {% if cat.slug == categoria_activa %}selected{% endif %}>
-                {{ cat.nombre }}
-            </option>
-        {% endfor %}
-    </select>
-    <select name="plataforma" class="select-filtro">
-        <option value="">Todas las plataformas</option>
-        {% for plat in plataformas %}
-            <option value="{{ plat.slug }}" {% if plat.slug == plataforma_activa %}selected{% endif %}>
-                {{ plat.nombre }}
-            </option>
-        {% endfor %}
-    </select>
-    <button type="submit" class="btn">Filtrar</button>
-    {% if q or categoria_activa or plataforma_activa %}
-        <a href="{% url 'catalogo:lista_juegos' %}" class="btn btn-secondary">Limpiar</a>
-    {% endif %}
-</form>
+    <form method="get" class="filtros-form">
+        <input
+            type="text"
+            name="q"
+            value="{{ q }}"
+            placeholder="{% if seccion_actual == 'herramientas' %}Buscar herramienta o marca...{% else %}Buscar videojuego...{% endif %}"
+        >
+
+        <select name="categoria">
+            <option value="">Todas las categorías</option>
+            {% for cat in categorias %}
+                <option value="{{ cat.slug }}" {% if categoria_activa == cat.slug %}selected{% endif %}>
+                    {{ cat.nombre }}
+                </option>
+            {% endfor %}
+        </select>
+
+        <select name="plataforma">
+            <option value="">Todas las plataformas</option>
+            {% for plat in plataformas %}
+                <option value="{{ plat.slug }}" {% if plataforma_activa == plat.slug %}selected{% endif %}>
+                    {{ plat.nombre }}
+                </option>
+            {% endfor %}
+        </select>
+
+        <button type="submit">Filtrar</button>
+    </form>
+</section>
 
 <div class="juegos-grid">
     {% for juego in juegos %}
@@ -77,27 +78,50 @@
                 </a>
             {% endif %}
 
-            <h2><a href="{% url 'catalogo:detalle_juego' juego.slug %}">{{ juego.titulo }}</a></h2>
-            <p class="precio">${{ juego.precio }}</p>
-            <p class="meta"><strong>Stock:</strong> {{ juego.stock }}</p>
-            <p class="meta"><strong>Categoría:</strong> {{ juego.categoria.nombre }}</p>
-            <p class="meta">
-                <strong>Plataformas:</strong>
-                {% for p in juego.plataformas.all %}{{ p.nombre }}{% if not forloop.last %}, {% endif %}{% endfor %}
-            </p>
+            <h2>
+                <a href="{% url 'catalogo:detalle_juego' juego.slug %}">{{ juego.titulo }}</a>
+            </h2>
 
-            <form action="{% url 'carrito:agregar' juego.id %}" method="post">
-                {% csrf_token %}
-                <button type="submit" class="btn" {% if juego.stock <= 0 %}disabled{% endif %}>
-                    {% if juego.stock <= 0 %}Sin stock{% else %}Agregar al carrito{% endif %}
-                </button>
-            </form>
+            <p class="precio">${{ juego.precio }}</p>
+            <p><strong>Stock:</strong> {{ juego.stock }}</p>
+
+            {% if juego.tipo_producto == "fisico" %}
+                <p><strong>Marca:</strong> {{ juego.marca|default:"Genérica" }}</p>
+                <p>
+                    <strong>Garantía:</strong>
+                    {% if juego.garantia_meses %}
+                        {{ juego.garantia_meses }} meses
+                    {% else %}
+                        Sin garantía
+                    {% endif %}
+                </p>
+            {% else %}
+                <p><strong>Categoría:</strong> {{ juego.categoria|default:"Sin categoría" }}</p>
+                <p>
+                    <strong>Plataformas:</strong>
+                    {% for p in juego.plataformas.all %}
+                        {{ p.nombre }}{% if not forloop.last %}, {% endif %}
+                    {% empty %}
+                        N/A
+                    {% endfor %}
+                </p>
+            {% endif %}
+
+            {% if juego.stock > 0 and juego.activo %}
+                <form method="post" action="{% url 'carrito:agregar' juego.id %}">
+                    {% csrf_token %}
+                    <button type="submit">Agregar al carrito</button>
+                </form>
+            {% else %}
+                <button type="button" disabled>Sin stock</button>
+            {% endif %}
         </article>
     {% empty %}
-        <p>
-            No hay juegos activos en el catálogo todavía.
-            {% if user.is_authenticated and user.is_staff %}
-                Puedes crear algunos en el <a href="{% url 'admin:index' %}">Admin</a>.
+        <p class="sin-resultados">
+            {% if seccion_actual == "herramientas" %}
+                No hay herramientas disponibles con esos filtros por el momento.
+            {% else %}
+                No hay videojuegos disponibles con esos filtros por el momento.
             {% endif %}
         </p>
     {% endfor %}
