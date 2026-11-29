@@ -1,3 +1,5 @@
+from decimal import Decimal, ROUND_HALF_UP
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
@@ -10,7 +12,7 @@ from django.views.decorators.http import require_POST
 
 from catalogo.models import Juego
 
-from .models import Carrito, ItemCarrito
+from .models import Carrito, DetallePedido, ItemCarrito, Pedido
 
 
 def _redirigir_a_origen(request):
@@ -27,11 +29,18 @@ def _redirigir_a_origen(request):
 @login_required
 def ver_carrito(request):
     carrito, _ = Carrito.objects.get_or_create(usuario=request.user)
-    items = carrito.items.select_related("juego")
+    items = list(carrito.items.select_related("juego"))
+    tiene_fisicos = any(
+        item.juego.tipo_producto == Juego.TipoProducto.FISICO for item in items
+    )
     return render(
         request,
         "carrito/detalle_carrito.html",
-        {"carrito": carrito, "items": items},
+        {
+            "carrito": carrito,
+            "items": items,
+            "tiene_fisicos": tiene_fisicos,
+        },
     )
 
 
@@ -106,6 +115,31 @@ def procesar_pago(request):
         messages.info(request, "Tu carrito está vacío.")
         return redirect("carrito:ver_carrito")
 
+    tipo_entrega_solicitado = request.POST.get("tipo_entrega", "").strip()
+    correo_entrega = (request.POST.get("correo_entrega") or request.user.email or "").strip()
+    direccion_envio = request.POST.get("direccion_envio", "").strip()
+    ciudad_envio = request.POST.get("ciudad_envio", "").strip()
+    sucursal_retiro = request.POST.get("sucursal_retiro", "").strip()
+    notas = request.POST.get("notas", "").strip()
+
+    tiene_fisicos = any(
+        item.juego.tipo_producto == Juego.TipoProducto.FISICO for item in items
+    )
+
+    if tipo_entrega_solicitado in dict(Pedido.TipoEntrega.choices):
+        tipo_entrega = tipo_entrega_solicitado
+    else:
+        tipo_entrega = (
+            Pedido.TipoEntrega.ENVIO if tiene_fisicos else Pedido.TipoEntrega.DIGITAL
+        )
+
+    if tipo_entrega == Pedido.TipoEntrega.ENVIO and not direccion_envio:
+        messages.warning(
+            request,
+            "Debes ingresar una dirección de envío para productos físicos.",
+        )
+        return redirect("carrito:ver_carrito")
+
     with transaction.atomic():
         juego_ids = [item.juego_id for item in items]
         juegos_bloqueados = {
@@ -127,12 +161,57 @@ def procesar_pago(request):
             )
             return redirect("carrito:ver_carrito")
 
+        total_pedido = Decimal("0.00")
+        detalles_a_crear = []
+
         for item in items:
             juego = juegos_bloqueados[item.juego_id]
+            precio_unit = juego.precio_final
+            subtotal_item = (precio_unit * item.cantidad).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+            total_pedido += subtotal_item
+
+            detalles_a_crear.append(
+                {
+                    "juego": juego,
+                    "titulo": juego.titulo,
+                    "tipo_producto": juego.tipo_producto,
+                    "precio_unitario": precio_unit,
+                    "descuento_porcentaje": juego.descuento_porcentaje,
+                    "cantidad": item.cantidad,
+                    "subtotal": subtotal_item,
+                }
+            )
+
             juego.stock = F("stock") - item.cantidad
             juego.save(update_fields=["stock"])
 
+        total_pedido = total_pedido.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+        pedido = Pedido.objects.create(
+            usuario=request.user,
+            tipo_entrega=tipo_entrega,
+            estado=Pedido.EstadoPedido.COMPLETADO,
+            correo_entrega=correo_entrega,
+            direccion_envio=direccion_envio,
+            ciudad_envio=ciudad_envio,
+            sucursal_retiro=sucursal_retiro,
+            notas=notas,
+            total=total_pedido,
+        )
+
+        DetallePedido.objects.bulk_create(
+            [
+                DetallePedido(pedido=pedido, **detalle_data)
+                for detalle_data in detalles_a_crear
+            ]
+        )
+
         carrito.items.all().delete()
 
-    messages.success(request, "¡Compra realizada con éxito!")
+    messages.success(
+        request,
+        f"¡Compra realizada con éxito! Pedido #{pedido.id} ({pedido.get_tipo_entrega_display()}) por ${pedido.total}.",
+    )
     return redirect("catalogo:lista_juegos")
