@@ -1,5 +1,6 @@
 from decimal import Decimal, ROUND_HALF_UP
 
+from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils.text import slugify
@@ -106,3 +107,45 @@ class Juego(models.Model):
 
     def __str__(self):
         return self.titulo
+
+
+class HistorialProducto(models.Model):
+    class TipoMovimiento(models.TextChoices):
+        CREACION = "creacion", "Creación de producto"
+        EDICION_ADMIN = "edicion_admin", "Edición desde Admin"
+        VENTA = "venta", "Venta / Checkout"
+        AJUSTE = "ajuste", "Ajuste de inventario"
+
+    juego = models.ForeignKey(
+        Juego,
+        on_delete=models.CASCADE,
+        related_name="historial",
+    )
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="movimientos_productos",
+    )
+    tipo_movimiento = models.CharField(
+        max_length=20,
+        choices=TipoMovimiento.choices,
+        default=TipoMovimiento.EDICION_ADMIN,
+    )
+    stock_anterior = models.PositiveIntegerField()
+    stock_nuevo = models.PositiveIntegerField()
+    precio_anterior = models.DecimalField(max_digits=10, decimal_places=2)
+    precio_nuevo = models.DecimalField(max_digits=10, decimal_places=2)
+    descuento_anterior = models.PositiveSmallIntegerField(default=0)
+    descuento_nuevo = models.PositiveSmallIntegerField(default=0)
+    motivo = models.CharField(max_length=255, blank=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Historial de producto"
+        verbose_name_plural = "Historial de productos"
+        ordering = ["-creado_en"]
+
+    def __str__(self):
+        return f"{self.juego.titulo} - {self.get_tipo_movimiento_display()} ({self.creado_en:%d/%m/%Y %H:%M})"
