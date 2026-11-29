@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block title %}Modalidad de Entrega{% endblock %}
+
+{% block content %}
+<h1>Modalidad de entrega</h1>
+
+<div class="detalle-volver">
+    <a href="{% url 'carrito:ver_carrito' %}" class="btn btn-secondary">← Volver al carrito</a>
+</div>
+
+<form method="post" class="form-box" id="form-modalidad-entrega">
+    {% csrf_token %}
+
+    <p>
+        <label for="id_tipo_entrega"><strong>Tipo de entrega (Herramientas)</strong></label>
+        <select name="tipo_entrega" id="id_tipo_entrega">
+            <option value="retiro" {% if entrega.tipo_entrega == "retiro" %}selected{% endif %}>Retiro en Tienda</option>
+            <option value="envio" {% if entrega.tipo_entrega != "retiro" %}selected{% endif %}>Envío a Domicilio</option>
+        </select>
+    </p>
+
+    <div id="campos-retiro" style="display: none;">
+        <p>
+            <label for="id_sucursal_retiro">Sucursal de retiro</label>
+            <input
+                type="text"
+                name="sucursal_retiro"
+                id="id_sucursal_retiro"
+                value="{{ entrega.sucursal_retiro|default:'' }}"
+                placeholder="Ej: Sucursal Centro"
+            >
+        </p>
+    </div>
+
+    <div id="campos-envio">
+        <p>
+            <label for="id_ciudad_envio">Ciudad</label>
+            <input
+                type="text"
+                name="ciudad_envio"
+                id="id_ciudad_envio"
+                value="{{ entrega.ciudad_envio|default:'' }}"
+                placeholder="Ej: Arica"
+            >
+        </p>
+        <p>
+            <label for="id_direccion_envio">Dirección de envío</label>
+            <input
+                type="text"
+                name="direccion_envio"
+                id="id_direccion_envio"
+                value="{{ entrega.direccion_envio|default:'' }}"
+                placeholder="Calle, número, depto o referencia"
+            >
+        </p>
+    </div>
+
+    <p>
+        <label for="id_notas">Notas adicionales (opcional)</label>
+        <input
+            type="text"
+            name="notas"
+            id="id_notas"
+            value="{{ entrega.notas|default:'' }}"
+            placeholder="Instrucciones de entrega..."
+        >
+    </p>
+
+    {% if tiene_digitales %}
+        <p class="aviso-digital">
+            Los videojuegos digitales de este pedido se entregarán al completar el pago.
+        </p>
+    {% endif %}
+
+    <button type="submit" class="btn">Guardar modalidad de entrega</button>
+</form>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const selectEntrega = document.getElementById("id_tipo_entrega");
+    const boxRetiro = document.getElementById("campos-retiro");
+    const boxEnvio = document.getElementById("campos-envio");
+
+    function actualizarCamposEntrega() {
+        const valor = selectEntrega.value;
+        boxRetiro.style.display = valor === "retiro" ? "block" : "none";
+        boxEnvio.style.display = valor === "envio" ? "block" : "none";
+    }
+
+    selectEntrega?.addEventListener("change", actualizarCamposEntrega);
+    actualizarCamposEntrega();
+});
+</script>
+{% endblock %}

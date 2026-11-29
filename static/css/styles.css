@@ -247,6 +247,18 @@ a:hover {
     background-color: var(--border);
 }
 
+.btn-sm {
+    padding: 0.38rem 0.75rem;
+    font-size: 0.88rem;
+}
+
+.btn-full {
+    width: 100%;
+    text-align: center;
+    padding: 0.65rem 1rem;
+    margin-top: 0.35rem;
+}
+
 .badge {
     display: inline-block;
     font-size: 0.78rem;
@@ -403,7 +415,7 @@ a:hover {
     font-size: 1.1rem;
     font-weight: 700;
     color: var(--success);
-    margin: 0.25rem 0;
+    margin: 0;
 }
 
 .sin-resultados {
@@ -452,7 +464,7 @@ a:hover {
 }
 
 /* =========================================
-   CARRITO Y TABLAS
+   CARRITO, ENTREGA Y CHECKOUT
    ========================================= */
 .tabla-carrito {
     width: 100%;
@@ -474,19 +486,87 @@ a:hover {
     background-color: var(--surface-soft);
 }
 
-.form-cantidad {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    margin-right: 0.35rem;
+.carrito-footer-grid {
+    display: grid;
+    grid-template-columns: 1.4fr 0.9fr;
+    gap: 1.25rem;
+    align-items: start;
 }
 
-.input-cantidad {
-    width: 68px;
-    padding: 0.45rem 0.5rem;
-    border-radius: 8px;
+@media (max-width: 780px) {
+    .carrito-footer-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.carrito-entrega-panel,
+.carrito-checkout-panel {
+    background-color: var(--surface);
     border: 1px solid var(--border);
-    background-color: var(--bg);
+    border-radius: 12px;
+    padding: 1.1rem 1.25rem;
+}
+
+.entrega-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+}
+
+.carrito-entrega-panel h2 {
+    margin: 0 0 0.45rem;
+    font-size: 1.05rem;
+}
+
+.entrega-header h2 {
+    margin: 0;
+}
+
+.entrega-estado {
+    margin: 0.25rem 0 0;
+    font-size: 0.92rem;
+    color: var(--muted);
+}
+
+.entrega-estado strong {
+    color: var(--text);
+}
+
+.entrega-nota {
+    margin: 0.65rem 0 0;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.85rem;
+    color: var(--muted);
+}
+
+.carrito-checkout-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+.resumen-fila {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    font-size: 0.95rem;
+    color: var(--muted);
+}
+
+.resumen-fila strong {
+    color: var(--text);
+}
+
+.resumen-total {
+    border-top: 1px solid var(--border);
+    padding-top: 0.55rem;
+    margin-top: 0.15rem;
+    margin-bottom: 0.25rem;
+    font-size: 1.08rem;
     color: var(--text);
 }
 
@@ -621,6 +701,7 @@ a:hover {
 }
 
 .form-box input,
+.form-box select,
 .formulario-auth input {
     padding: 0.55rem 0.75rem;
     border-radius: 8px;
