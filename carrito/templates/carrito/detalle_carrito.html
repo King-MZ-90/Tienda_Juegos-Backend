@@ -1,26 +1,46 @@
 {% extends "base.html" %}
 
-{% block title %}Mi Carrito{% endblock %}
+{% block title %}Tu Carrito{% endblock %}
 
 {% block content %}
-<h1>Carrito de {{ user.username }}</h1>
+<h1>Tu Carrito</h1>
 
 {% if items %}
     <table class="tabla-carrito">
         <thead>
             <tr>
-                <th>Juego</th>
-                <th>Precio</th>
-                <th>Acciones</th>
+                <th>Producto</th>
+                <th>Tipo</th>
+                <th>Precio unitario</th>
+                <th>Cantidad</th>
+                <th>Subtotal</th>
+                <th>Acción</th>
             </tr>
         </thead>
         <tbody>
             {% for item in items %}
                 <tr>
-                    <td><a href="{% url 'catalogo:detalle_juego' item.juego.slug %}">{{ item.juego.titulo }}</a></td>
-                    <td>${{ item.juego.precio }}</td>
                     <td>
-                        <form action="{% url 'carrito:eliminar' item.id %}" method="post" class="inline-form">
+                        {% if item.juego.slug %}
+                            <a href="{% url 'catalogo:detalle_juego' item.juego.slug %}">{{ item.juego.titulo }}</a>
+                        {% else %}
+                            {{ item.juego.titulo }}
+                        {% endif %}
+                    </td>
+                    <td>{{ item.juego.get_tipo_producto_display }}</td>
+                    <td>
+                        {% if item.juego.tiene_descuento %}
+                            <span class="badge-descuento">-{{ item.juego.descuento_porcentaje }}%</span>
+                            <span class="precio-original">${{ item.juego.precio }}</span>
+                            <strong>${{ item.precio_unitario }}</strong>
+                        {% else %}
+                            ${{ item.precio_unitario }}
+                        {% endif %}
+                    </td>
+                    <td>{{ item.cantidad }}</td>
+                    <td><strong>${{ item.subtotal }}</strong></td>
+                    <td>
+                        <form method="post" action="{% url 'carrito:eliminar_item' item.id %}" class="inline-form">
                             {% csrf_token %}
                             <button type="submit" class="btn btn-secondary">Quitar</button>
                         </form>
@@ -30,16 +50,105 @@
         </tbody>
     </table>
 
-    <p><strong>Total de juegos:</strong> {{ carrito.total_items }}</p>
-    <p class="precio"><strong>Total a pagar:</strong> ${{ carrito.total_precio }}</p>
+    <div class="meta-bar">
+        <p><strong>Total de ítems:</strong> {{ carrito.total_items }}</p>
+        <p class="precio"><strong>Total a pagar:</strong> ${{ carrito.total_precio }}</p>
+    </div>
 
-    <form action="{% url 'carrito:pagar' %}" method="post">
+    <form method="post" action="{% url 'carrito:procesar_pago' %}" class="form-box" id="form-checkout">
         {% csrf_token %}
-        <button type="submit" class="btn">Pagar ahora</button>
-    </form>
-{% else %}
-    <p>Tu carrito está vacío.</p>
-{% endif %}
+        <h2>Modalidad de entrega</h2>
 
-<p><a href="{% url 'catalogo:lista_juegos' %}" class="btn btn-secondary">Seguir explorando el catálogo</a></p>
+        <p>
+            <label for="id_tipo_entrega"><strong>Tipo de entrega</strong></label>
+            <select name="tipo_entrega" id="id_tipo_entrega">
+                <option value="digital" {% if not tiene_fisicos %}selected{% endif %}>Entrega Digital</option>
+                <option value="retiro">Retiro en Tienda</option>
+                <option value="envio" {% if tiene_fisicos %}selected{% endif %}>Envío a Domicilio</option>
+            </select>
+        </p>
+
+        <div id="campos-digital">
+            <p>
+                <label for="id_correo_entrega">Correo para entrega digital</label>
+                <input
+                    type="email"
+                    name="correo_entrega"
+                    id="id_correo_entrega"
+                    value="{{ user.email }}"
+                    placeholder="correo@ejemplo.com"
+                >
+            </p>
+        </div>
+
+        <div id="campos-retiro" style="display: none;">
+            <p>
+                <label for="id_sucursal_retiro">Sucursal de retiro</label>
+                <input
+                    type="text"
+                    name="sucursal_retiro"
+                    id="id_sucursal_retiro"
+                    placeholder="Ej: Sucursal Centro"
+                >
+            </p>
+        </div>
+
+        <div id="campos-envio" style="display: none;">
+            <p>
+                <label for="id_ciudad_envio">Ciudad</label>
+                <input
+                    type="text"
+                    name="ciudad_envio"
+                    id="id_ciudad_envio"
+                    placeholder="Ej: Arica"
+                >
+            </p>
+            <p>
+                <label for="id_direccion_envio">Dirección de envío</label>
+                <input
+                    type="text"
+                    name="direccion_envio"
+                    id="id_direccion_envio"
+                    placeholder="Calle, número, depto o referencia"
+                >
+            </p>
+        </div>
+
+        <p>
+            <label for="id_notas">Notas adicionales (opcional)</label>
+            <input
+                type="text"
+                name="notas"
+                id="id_notas"
+                placeholder="Instrucciones de entrega..."
+            >
+        </p>
+
+        <button type="submit" class="btn">Confirmar y pagar</button>
+    </form>
+
+    <script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const selectEntrega = document.getElementById("id_tipo_entrega");
+        const boxDigital = document.getElementById("campos-digital");
+        const boxRetiro = document.getElementById("campos-retiro");
+        const boxEnvio = document.getElementById("campos-envio");
+
+        function actualizarCamposEntrega() {
+            const valor = selectEntrega.value;
+            boxDigital.style.display = valor === "digital" ? "block" : "none";
+            boxRetiro.style.display = valor === "retiro" ? "block" : "none";
+            boxEnvio.style.display = valor === "envio" ? "block" : "none";
+        }
+
+        selectEntrega.addEventListener("change", actualizarCamposEntrega);
+        actualizarCamposEntrega();
+    });
+    </script>
+{% else %}
+    <div class="meta-bar">
+        <p>Tu carrito está vacío por el momento.</p>
+        <a href="{% url 'catalogo:lista_juegos' %}" class="btn">Ir al catálogo</a>
+    </div>
+{% endif %}
 {% endblock %}
