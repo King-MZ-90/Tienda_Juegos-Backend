@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}Mis Pedidos{% endblock %}
+
+{% block content %}
+<h1>Mis Pedidos</h1>
+
+{% if pedidos %}
+    {% for pedido in pedidos %}
+        <article class="meta-bar">
+            <h2>Pedido #{{ pedido.id }} — {{ pedido.get_estado_display }}</h2>
+            <p><strong>Fecha:</strong> {{ pedido.creado_en|date:"d/m/Y H:i" }}</p>
+            <p><strong>Modalidad de entrega:</strong> {{ pedido.get_tipo_entrega_display }}</p>
+
+            {% if pedido.tipo_entrega == "digital" and pedido.correo_entrega %}
+                <p><strong>Correo de entrega:</strong> {{ pedido.correo_entrega }}</p>
+            {% elif pedido.tipo_entrega == "retiro" and pedido.sucursal_retiro %}
+                <p><strong>Sucursal de retiro:</strong> {{ pedido.sucursal_retiro }}</p>
+            {% elif pedido.tipo_entrega == "envio" %}
+                <p>
+                    <strong>Destino:</strong>
+                    {{ pedido.direccion_envio }}{% if pedido.ciudad_envio %}, {{ pedido.ciudad_envio }}{% endif %}
+                </p>
+            {% endif %}
+
+            {% if pedido.notas %}
+                <p><strong>Notas:</strong> {{ pedido.notas }}</p>
+            {% endif %}
+
+            <table class="tabla-carrito">
+                <thead>
+                    <tr>
+                        <th>Producto</th>
+                        <th>Tipo</th>
+                        <th>Descuento</th>
+                        <th>Precio unitario</th>
+                        <th>Cantidad</th>
+                        <th>Subtotal</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for detalle in pedido.detalles.all %}
+                        <tr>
+                            <td>{{ detalle.titulo }}</td>
+                            <td>{{ detalle.get_tipo_producto_display }}</td>
+                            <td>
+                                {% if detalle.descuento_porcentaje > 0 %}
+                                    <span class="badge-descuento">-{{ detalle.descuento_porcentaje }}%</span>
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+                            <td>${{ detalle.precio_unitario }}</td>
+                            <td>{{ detalle.cantidad }}</td>
+                            <td><strong>${{ detalle.subtotal }}</strong></td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            <p class="precio"><strong>Total del pedido:</strong> ${{ pedido.total }}</p>
+        </article>
+    {% endfor %}
+{% else %}
+    <div class="meta-bar">
+        <p>Aún no has realizado ningún pedido.</p>
+        <a href="{% url 'catalogo:lista_juegos' %}" class="btn">Explorar catálogo</a>
+    </div>
+{% endif %}
+{% endblock %}
