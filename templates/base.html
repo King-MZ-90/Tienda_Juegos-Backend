@@ -15,6 +15,10 @@
                     <a href="{% url 'catalogo:lista_juegos' %}" class="nav-link">Catálogo</a>
                     <a href="{% url 'catalogo:lista_herramientas' %}" class="nav-link">Herramientas</a>
 
+                    {% if user.is_authenticated %}
+                        <a href="{% url 'carrito:mis_pedidos' %}" class="nav-link">Mis pedidos</a>
+                    {% endif %}
+
                     {% if user.is_staff %}
                         <a href="{% url 'admin:index' %}" class="nav-link">Admin</a>
                     {% endif %}

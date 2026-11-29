@@ -33,6 +33,10 @@ def ver_carrito(request):
     tiene_fisicos = any(
         item.juego.tipo_producto == Juego.TipoProducto.FISICO for item in items
     )
+    tiene_digitales = any(
+        item.juego.tipo_producto == Juego.TipoProducto.DIGITAL for item in items
+    )
+    entrega_guardada = request.session.get("entrega_carrito", {})
     return render(
         request,
         "carrito/detalle_carrito.html",
@@ -40,6 +44,96 @@ def ver_carrito(request):
             "carrito": carrito,
             "items": items,
             "tiene_fisicos": tiene_fisicos,
+            "tiene_digitales": tiene_digitales,
+            "entrega_guardada": entrega_guardada,
+        },
+    )
+
+
+@login_required
+def modalidad_entrega(request):
+    carrito, _ = Carrito.objects.get_or_create(usuario=request.user)
+    items = list(carrito.items.select_related("juego"))
+
+    if not items:
+        messages.info(request, "Tu carrito está vacío.")
+        return redirect("carrito:ver_carrito")
+
+    tiene_fisicos = any(
+        item.juego.tipo_producto == Juego.TipoProducto.FISICO for item in items
+    )
+    tiene_digitales = any(
+        item.juego.tipo_producto == Juego.TipoProducto.DIGITAL for item in items
+    )
+
+    if not tiene_fisicos:
+        request.session.pop("entrega_carrito", None)
+        messages.info(
+            request,
+            "Tu carrito solo contiene productos digitales; la entrega es digital directa al pagar.",
+        )
+        return redirect("carrito:ver_carrito")
+
+    entrega_guardada = request.session.get("entrega_carrito", {})
+
+    if request.method == "POST":
+        tipo_entrega = request.POST.get("tipo_entrega", "").strip()
+        ciudad_envio = request.POST.get("ciudad_envio", "").strip()
+        direccion_envio = request.POST.get("direccion_envio", "").strip()
+        sucursal_retiro = request.POST.get("sucursal_retiro", "").strip()
+        notas = request.POST.get("notas", "").strip()
+
+        if tipo_entrega not in {Pedido.TipoEntrega.RETIRO, Pedido.TipoEntrega.ENVIO}:
+            tipo_entrega = Pedido.TipoEntrega.ENVIO
+
+        if tipo_entrega == Pedido.TipoEntrega.ENVIO and not direccion_envio:
+            messages.warning(
+                request,
+                "Debes ingresar una dirección de envío para productos físicos.",
+            )
+            return render(
+                request,
+                "carrito/modalidad_entrega.html",
+                {
+                    "carrito": carrito,
+                    "items": items,
+                    "tiene_fisicos": tiene_fisicos,
+                    "tiene_digitales": tiene_digitales,
+                    "entrega": {
+                        "tipo_entrega": tipo_entrega,
+                        "ciudad_envio": ciudad_envio,
+                        "direccion_envio": direccion_envio,
+                        "sucursal_retiro": sucursal_retiro,
+                        "notas": notas,
+                    },
+                },
+            )
+
+        if tipo_entrega == Pedido.TipoEntrega.RETIRO:
+            ciudad_envio = ""
+            direccion_envio = ""
+        else:
+            sucursal_retiro = ""
+
+        request.session["entrega_carrito"] = {
+            "tipo_entrega": tipo_entrega,
+            "ciudad_envio": ciudad_envio,
+            "direccion_envio": direccion_envio,
+            "sucursal_retiro": sucursal_retiro,
+            "notas": notas,
+        }
+        messages.success(request, "Modalidad de entrega guardada para tu pedido.")
+        return redirect("carrito:ver_carrito")
+
+    return render(
+        request,
+        "carrito/modalidad_entrega.html",
+        {
+            "carrito": carrito,
+            "items": items,
+            "tiene_fisicos": tiene_fisicos,
+            "tiene_digitales": tiene_digitales,
+            "entrega": entrega_guardada,
         },
     )
 
@@ -101,6 +195,10 @@ def eliminar_item(request, item_id):
     titulo = item.juego.titulo
     item.delete()
 
+    items_restantes = list(carrito.items.select_related("juego"))
+    if not any(i.juego.tipo_producto == Juego.TipoProducto.FISICO for i in items_restantes):
+        request.session.pop("entrega_carrito", None)
+
     messages.info(request, f"Se quitó {titulo} del carrito.")
     return redirect("carrito:ver_carrito")
 
@@ -115,30 +213,58 @@ def procesar_pago(request):
         messages.info(request, "Tu carrito está vacío.")
         return redirect("carrito:ver_carrito")
 
-    tipo_entrega_solicitado = request.POST.get("tipo_entrega", "").strip()
+    entrega_sesion = request.session.get("entrega_carrito", {})
+
+    tipo_entrega_solicitado = (
+        request.POST.get("tipo_entrega") or entrega_sesion.get("tipo_entrega") or ""
+    ).strip()
     correo_entrega = (request.POST.get("correo_entrega") or request.user.email or "").strip()
-    direccion_envio = request.POST.get("direccion_envio", "").strip()
-    ciudad_envio = request.POST.get("ciudad_envio", "").strip()
-    sucursal_retiro = request.POST.get("sucursal_retiro", "").strip()
-    notas = request.POST.get("notas", "").strip()
+    direccion_envio = (
+        request.POST.get("direccion_envio")
+        if "direccion_envio" in request.POST
+        else entrega_sesion.get("direccion_envio", "")
+    ).strip()
+    ciudad_envio = (
+        request.POST.get("ciudad_envio")
+        if "ciudad_envio" in request.POST
+        else entrega_sesion.get("ciudad_envio", "")
+    ).strip()
+    sucursal_retiro = (
+        request.POST.get("sucursal_retiro")
+        if "sucursal_retiro" in request.POST
+        else entrega_sesion.get("sucursal_retiro", "")
+    ).strip()
+    notas = (
+        request.POST.get("notas")
+        if "notas" in request.POST
+        else entrega_sesion.get("notas", "")
+    ).strip()
 
     tiene_fisicos = any(
         item.juego.tipo_producto == Juego.TipoProducto.FISICO for item in items
     )
 
-    if tipo_entrega_solicitado in dict(Pedido.TipoEntrega.choices):
-        tipo_entrega = tipo_entrega_solicitado
+    if tiene_fisicos:
+        if tipo_entrega_solicitado in {
+            Pedido.TipoEntrega.RETIRO,
+            Pedido.TipoEntrega.ENVIO,
+        }:
+            tipo_entrega = tipo_entrega_solicitado
+        else:
+            tipo_entrega = Pedido.TipoEntrega.ENVIO
     else:
-        tipo_entrega = (
-            Pedido.TipoEntrega.ENVIO if tiene_fisicos else Pedido.TipoEntrega.DIGITAL
-        )
+        tipo_entrega = Pedido.TipoEntrega.DIGITAL
+        direccion_envio = ""
+        ciudad_envio = ""
+        sucursal_retiro = ""
+        notas = ""
 
     if tipo_entrega == Pedido.TipoEntrega.ENVIO and not direccion_envio:
         messages.warning(
             request,
-            "Debes ingresar una dirección de envío para productos físicos.",
+            "Debes configurar una dirección de envío en la modalidad de entrega para productos físicos.",
         )
-        return redirect("carrito:ver_carrito")
+        return redirect("carrito:modalidad_entrega")
 
     with transaction.atomic():
         juego_ids = [item.juego_id for item in items]
@@ -240,9 +366,24 @@ def procesar_pago(request):
         )
 
         carrito.items.all().delete()
+        request.session.pop("entrega_carrito", None)
 
     messages.success(
         request,
         f"¡Compra realizada con éxito! Pedido #{pedido.id} ({pedido.get_tipo_entrega_display()}) por ${pedido.total}.",
     )
-    return redirect("catalogo:lista_juegos")
+    return redirect("carrito:mis_pedidos")
+
+
+@login_required
+def mis_pedidos(request):
+    pedidos = (
+        Pedido.objects.filter(usuario=request.user)
+        .prefetch_related("detalles")
+        .order_by("-creado_en")
+    )
+    return render(
+        request,
+        "carrito/mis_pedidos.html",
+        {"pedidos": pedidos},
+    )
