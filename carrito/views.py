@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from catalogo.models import Juego
+from catalogo.models import HistorialProducto, Juego
 
 from .models import Carrito, DetallePedido, ItemCarrito, Pedido
 
@@ -163,9 +163,12 @@ def procesar_pago(request):
 
         total_pedido = Decimal("0.00")
         detalles_a_crear = []
+        movimientos_stock = []
 
         for item in items:
             juego = juegos_bloqueados[item.juego_id]
+            stock_anterior = juego.stock
+            stock_nuevo = stock_anterior - item.cantidad
             precio_unit = juego.precio_final
             subtotal_item = (precio_unit * item.cantidad).quantize(
                 Decimal("0.01"), rounding=ROUND_HALF_UP
@@ -181,6 +184,16 @@ def procesar_pago(request):
                     "descuento_porcentaje": juego.descuento_porcentaje,
                     "cantidad": item.cantidad,
                     "subtotal": subtotal_item,
+                }
+            )
+
+            movimientos_stock.append(
+                {
+                    "juego": juego,
+                    "stock_anterior": stock_anterior,
+                    "stock_nuevo": stock_nuevo,
+                    "precio": juego.precio,
+                    "descuento": juego.descuento_porcentaje,
                 }
             )
 
@@ -205,6 +218,24 @@ def procesar_pago(request):
             [
                 DetallePedido(pedido=pedido, **detalle_data)
                 for detalle_data in detalles_a_crear
+            ]
+        )
+
+        HistorialProducto.objects.bulk_create(
+            [
+                HistorialProducto(
+                    juego=mov["juego"],
+                    usuario=request.user,
+                    tipo_movimiento=HistorialProducto.TipoMovimiento.VENTA,
+                    stock_anterior=mov["stock_anterior"],
+                    stock_nuevo=mov["stock_nuevo"],
+                    precio_anterior=mov["precio"],
+                    precio_nuevo=mov["precio"],
+                    descuento_anterior=mov["descuento"],
+                    descuento_nuevo=mov["descuento"],
+                    motivo=f"Venta confirmada - Pedido #{pedido.id}",
+                )
+                for mov in movimientos_stock
             ]
         )
 
