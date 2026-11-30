@@ -4,21 +4,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Basurto Chile - Tienda{% endblock %}</title>
+    <title>{% block title %}Tienda de Juegos{% endblock %}</title>
     <link rel="stylesheet" href="{% static 'css/styles.css' %}">
 </head>
 <body>
-    <header class="navbar">
-        <div class="navbar-top">
-            <nav class="navbar-container">
-                <div class="navbar-left">
+    <header class="site-header">
+        <nav class="navbar navbar-top">
+            <div class="nav-bar">
+                <div class="nav-links">
+                    <a href="{% url 'catalogo:lista_juegos' %}" class="nav-brand">GAMEOVER</a>
                     <a href="{% url 'catalogo:lista_juegos' %}" class="nav-link">Catálogo</a>
                     <a href="{% url 'catalogo:lista_herramientas' %}" class="nav-link">Herramientas</a>
-
                     {% if user.is_authenticated %}
                         <a href="{% url 'carrito:mis_pedidos' %}" class="nav-link">Mis pedidos</a>
                     {% endif %}
-
                     {% if user.is_staff %}
                         <a href="{% url 'admin:index' %}" class="nav-link">Admin</a>
                     {% endif %}
@@ -33,48 +32,67 @@
                         </form>
                     {% else %}
                         <a href="{% url 'usuarios:login' %}" class="nav-link">Iniciar sesión</a>
-                        <a href="{% url 'usuarios:registro' %}" class="nav-link">Crear cuenta</a>
+                        <a href="{% url 'usuarios:registro' %}" class="btn btn-sm">Registrarse</a>
                     {% endif %}
                 </div>
-            </nav>
-        </div>
+            </div>
+        </nav>
 
         <div class="navbar-sub">
-            <div class="navbar-container navbar-sub-inner">
+            <div class="nav-bar navbar-sub-inner">
                 <div class="navbar-sub-left">
-                    <div class="nav-dropdown">
-                        <button type="button" class="nav-dropdown-btn" aria-expanded="false">
-                            Categorías ▾
-                        </button>
-                        <div class="nav-dropdown-menu">
-                            <a href="{% url 'catalogo:lista_juegos' %}">Todas las categorías</a>
-                            {% for cat in nav_categorias %}
-                                <a href="{% url 'catalogo:lista_juegos' %}?categoria={{ cat.slug }}">{{ cat.nombre }}</a>
-                            {% empty %}
-                                <span class="nav-dropdown-empty">Sin categorías</span>
-                            {% endfor %}
+                    {% if request.resolver_match.url_name == "lista_herramientas" %}
+                        <div class="nav-dropdown">
+                            <button type="button" class="nav-dropdown-btn">Marcas ▾</button>
+                            <div class="nav-dropdown-menu">
+                                <a href="{% url 'catalogo:lista_herramientas' %}">Todas las marcas</a>
+                                {% for marca in nav_marcas|slice:":6" %}
+                                    <a href="{% url 'catalogo:lista_herramientas' %}?marca={{ marca|urlencode }}">{{ marca }}</a>
+                                {% empty %}
+                                    <span class="nav-dropdown-empty">Sin marcas registradas</span>
+                                {% endfor %}
+                                {% if nav_marcas|length > 6 %}
+                                    <a href="{% url 'catalogo:lista_herramientas' %}" class="nav-dropdown-ver-mas">Ver más +</a>
+                                {% endif %}
+                            </div>
                         </div>
-                    </div>
+                    {% else %}
+                        <div class="nav-dropdown">
+                            <button type="button" class="nav-dropdown-btn">Categorías ▾</button>
+                            <div class="nav-dropdown-menu">
+                                <a href="{% url 'catalogo:lista_juegos' %}">Todas las categorías</a>
+                                {% for cat in nav_categorias|slice:":6" %}
+                                    <a href="{% url 'catalogo:lista_juegos' %}?categoria={{ cat.slug }}">{{ cat.nombre }}</a>
+                                {% empty %}
+                                    <span class="nav-dropdown-empty">Sin categorías</span>
+                                {% endfor %}
+                                {% if nav_categorias|length > 6 %}
+                                    <a href="{% url 'catalogo:lista_juegos' %}" class="nav-dropdown-ver-mas">Ver más +</a>
+                                {% endif %}
+                            </div>
+                        </div>
 
-                    <div class="nav-dropdown">
-                        <button type="button" class="nav-dropdown-btn" aria-expanded="false">
-                            Plataformas ▾
-                        </button>
-                        <div class="nav-dropdown-menu">
-                            <a href="{% url 'catalogo:lista_juegos' %}">Todas las plataformas</a>
-                            {% for plat in nav_plataformas %}
-                                <a href="{% url 'catalogo:lista_juegos' %}?plataforma={{ plat.slug }}">{{ plat.nombre }}</a>
-                            {% empty %}
-                                <span class="nav-dropdown-empty">Sin plataformas</span>
-                            {% endfor %}
+                        <div class="nav-dropdown">
+                            <button type="button" class="nav-dropdown-btn">Plataformas ▾</button>
+                            <div class="nav-dropdown-menu">
+                                <a href="{% url 'catalogo:lista_juegos' %}">Todas las plataformas</a>
+                                {% for plat in nav_plataformas|slice:":6" %}
+                                    <a href="{% url 'catalogo:lista_juegos' %}?plataforma={{ plat.slug }}">{{ plat.nombre }}</a>
+                                {% empty %}
+                                    <span class="nav-dropdown-empty">Sin plataformas</span>
+                                {% endfor %}
+                                {% if nav_plataformas|length > 6 %}
+                                    <a href="{% url 'catalogo:lista_juegos' %}" class="nav-dropdown-ver-mas">Ver más +</a>
+                                {% endif %}
+                            </div>
                         </div>
-                    </div>
+                    {% endif %}
                 </div>
 
                 <div class="navbar-sub-right">
                     {% if user.is_authenticated %}
-                        <a href="{% url 'carrito:ver_carrito' %}" class="nav-link nav-carrito-link" id="nav-carrito-link">
-                            🛒 Carrito (<span id="carrito-contador">{{ carrito_total_items|default:0 }}</span>)
+                        <a href="{% url 'carrito:ver_carrito' %}" class="nav-link nav-carrito-link">
+                            🛒 Carrito (<span id="nav-carrito-count">{{ carrito_total_items|default:0 }}</span>)
                         </a>
                     {% endif %}
                 </div>
@@ -86,7 +104,7 @@
         {% if messages %}
             <div class="messages">
                 {% for message in messages %}
-                    <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+                    <p class="alert alert-{{ message.tags }}">{{ message }}</p>
                 {% endfor %}
             </div>
         {% endif %}
@@ -94,36 +112,26 @@
         {% block content %}{% endblock %}
     </main>
 
-    <div class="modal-steam-backdrop" id="modal-añadido" aria-hidden="true">
-        <div class="modal-steam" role="dialog" aria-modal="true" aria-labelledby="modal-steam-titulo-header">
+    <div id="modal-steam-backdrop" class="modal-steam-backdrop" aria-hidden="true">
+        <div class="modal-steam" role="dialog" aria-modal="true" aria-labelledby="modal-steam-title">
             <div class="modal-steam-header">
-                <h3 id="modal-steam-titulo-header">¡Añadido a tu carro!</h3>
-                <button type="button" class="modal-steam-close" id="modal-steam-cerrar" aria-label="Cerrar">&times;</button>
+                <h3 id="modal-steam-title">¡Añadido a tu carro!</h3>
+                <button type="button" id="modal-steam-close" class="modal-steam-close" aria-label="Cerrar">&times;</button>
             </div>
-
             <div class="modal-steam-body">
                 <div class="modal-steam-product">
-                    <img src="" alt="" class="modal-steam-img" id="modal-steam-img" style="display: none;">
+                    <img id="modal-steam-img" src="" alt="" class="modal-steam-img">
                     <div>
-                        <p class="modal-steam-titulo" id="modal-steam-titulo"></p>
-                        <p class="modal-steam-sub" id="modal-steam-tipo"></p>
+                        <p id="modal-steam-titulo" class="modal-steam-titulo"></p>
+                        <p id="modal-steam-tipo" class="modal-steam-sub"></p>
+                        <p id="modal-steam-mensaje" class="modal-steam-sub"></p>
                     </div>
                 </div>
-
-                <div class="modal-steam-precio-box">
-                    <div class="precio-bloque" id="modal-steam-descuento-wrap" style="display: none;">
-                        <span class="badge-descuento" id="modal-steam-descuento"></span>
-                        <span class="precio-original" id="modal-steam-original"></span>
-                    </div>
-                    <p class="precio" id="modal-steam-final"></p>
-                </div>
+                <div id="modal-steam-precio" class="modal-steam-precio-box"></div>
             </div>
-
             <div class="modal-steam-actions">
-                <button type="button" class="btn btn-secondary" id="modal-steam-seguir">Seguir comprando</button>
-                <a href="{% url 'carrito:ver_carrito' %}" class="btn" id="modal-steam-ver-carro">
-                    Ver mi carro (<span id="modal-steam-contador">0</span>)
-                </a>
+                <button type="button" id="modal-steam-seguir" class="btn btn-secondary">Seguir comprando</button>
+                <a id="modal-steam-ir-carrito" href="{% url 'carrito:ver_carrito' %}" class="btn">Ver mi carro</a>
             </div>
         </div>
     </div>
@@ -131,50 +139,76 @@
     <script>
     document.addEventListener("DOMContentLoaded", () => {
         const dropdowns = document.querySelectorAll(".nav-dropdown");
-
-        dropdowns.forEach((dd) => {
-            const btn = dd.querySelector(".nav-dropdown-btn");
-            btn.addEventListener("click", (e) => {
+        dropdowns.forEach((drop) => {
+            const btn = drop.querySelector(".nav-dropdown-btn");
+            btn?.addEventListener("click", (e) => {
                 e.stopPropagation();
-                const isOpen = dd.classList.contains("open");
                 dropdowns.forEach((other) => {
-                    other.classList.remove("open");
-                    other.querySelector(".nav-dropdown-btn")?.setAttribute("aria-expanded", "false");
+                    if (other !== drop) other.classList.remove("open");
                 });
-                if (!isOpen) {
-                    dd.classList.add("open");
-                    btn.setAttribute("aria-expanded", "true");
-                }
+                drop.classList.toggle("open");
             });
         });
 
         document.addEventListener("click", () => {
-            dropdowns.forEach((dd) => {
-                dd.classList.remove("open");
-                dd.querySelector(".nav-dropdown-btn")?.setAttribute("aria-expanded", "false");
-            });
+            dropdowns.forEach((drop) => drop.classList.remove("open"));
         });
 
-        const backdrop = document.getElementById("modal-añadido");
-        const btnCerrar = document.getElementById("modal-steam-cerrar");
-        const btnSeguir = document.getElementById("modal-steam-seguir");
+        const backdrop = document.getElementById("modal-steam-backdrop");
+        const closeBtn = document.getElementById("modal-steam-close");
+        const seguirBtn = document.getElementById("modal-steam-seguir");
+        const irCarritoLink = document.getElementById("modal-steam-ir-carrito");
+        const countSpan = document.getElementById("nav-carrito-count");
+
         const imgEl = document.getElementById("modal-steam-img");
         const tituloEl = document.getElementById("modal-steam-titulo");
         const tipoEl = document.getElementById("modal-steam-tipo");
-        const descWrapEl = document.getElementById("modal-steam-descuento-wrap");
-        const descEl = document.getElementById("modal-steam-descuento");
-        const origEl = document.getElementById("modal-steam-original");
-        const finalEl = document.getElementById("modal-steam-final");
-        const modalContadorEl = document.getElementById("modal-steam-contador");
-        const navContadorEl = document.getElementById("carrito-contador");
+        const mensajeEl = document.getElementById("modal-steam-mensaje");
+        const precioEl = document.getElementById("modal-steam-precio");
 
         function cerrarModal() {
             backdrop?.classList.remove("activo");
             backdrop?.setAttribute("aria-hidden", "true");
         }
 
-        btnCerrar?.addEventListener("click", cerrarModal);
-        btnSeguir?.addEventListener("click", cerrarModal);
+        function abrirModal(data) {
+            if (!backdrop) return;
+            tituloEl.textContent = data.titulo || "Producto";
+            tipoEl.textContent = data.tipo_label || "";
+            mensajeEl.textContent = data.mensaje || "";
+
+            if (data.portada_url) {
+                imgEl.src = data.portada_url;
+                imgEl.alt = data.titulo || "Portada";
+                imgEl.style.display = "block";
+            } else {
+                imgEl.removeAttribute("src");
+                imgEl.style.display = "none";
+            }
+
+            if (data.descuento_porcentaje && Number(data.descuento_porcentaje) > 0) {
+                precioEl.innerHTML = `
+                    <span class="badge-descuento">-${data.descuento_porcentaje}%</span>
+                    <span class="precio-original">$${data.precio_original}</span>
+                    <div class="precio">$${data.precio_final}</div>
+                `;
+            } else {
+                precioEl.innerHTML = `<div class="precio">$${data.precio_final}</div>`;
+            }
+
+            if (countSpan && typeof data.total_items !== "undefined") {
+                countSpan.textContent = data.total_items;
+            }
+            if (irCarritoLink && data.carrito_url) {
+                irCarritoLink.href = data.carrito_url;
+            }
+
+            backdrop.classList.add("activo");
+            backdrop.setAttribute("aria-hidden", "false");
+        }
+
+        closeBtn?.addEventListener("click", cerrarModal);
+        seguirBtn?.addEventListener("click", cerrarModal);
         backdrop?.addEventListener("click", (e) => {
             if (e.target === backdrop) cerrarModal();
         });
@@ -185,55 +219,33 @@
         document.querySelectorAll("form.form-agregar-carrito").forEach((form) => {
             form.addEventListener("submit", async (e) => {
                 e.preventDefault();
-                const formData = new FormData(form);
+                const submitBtn = form.querySelector("button[type='submit']");
+                if (submitBtn) submitBtn.disabled = true;
+
                 try {
-                    const resp = await fetch(form.action, {
+                    const response = await fetch(form.action, {
                         method: "POST",
-                        body: formData,
+                        body: new FormData(form),
                         headers: {
                             "X-Requested-With": "XMLHttpRequest",
                         },
                     });
-                    if (!resp.ok) {
-                        form.submit();
-                        return;
-                    }
-                    const data = await resp.json();
-                    if (!data.ok) {
-                        form.submit();
+
+                    if (response.redirected) {
+                        window.location.href = response.url;
                         return;
                     }
 
-                    tituloEl.textContent = data.titulo;
-                    tipoEl.textContent = data.tipo_label || "";
-                    finalEl.textContent = `$${data.precio_final}`;
-
-                    if (data.portada_url) {
-                        imgEl.src = data.portada_url;
-                        imgEl.alt = data.titulo;
-                        imgEl.style.display = "block";
+                    const data = await response.json();
+                    if (response.ok && data.ok) {
+                        abrirModal(data);
                     } else {
-                        imgEl.removeAttribute("src");
-                        imgEl.style.display = "none";
+                        window.location.reload();
                     }
-
-                    if (data.descuento_porcentaje && data.descuento_porcentaje > 0) {
-                        descEl.textContent = `-${data.descuento_porcentaje}%`;
-                        origEl.textContent = `$${data.precio_original}`;
-                        descWrapEl.style.display = "flex";
-                    } else {
-                        descWrapEl.style.display = "none";
-                    }
-
-                    if (typeof data.total_items !== "undefined") {
-                        if (navContadorEl) navContadorEl.textContent = data.total_items;
-                        if (modalContadorEl) modalContadorEl.textContent = data.total_items;
-                    }
-
-                    backdrop.classList.add("activo");
-                    backdrop.setAttribute("aria-hidden", "false");
-                } catch (_err) {
+                } catch (err) {
                     form.submit();
+                } finally {
+                    if (submitBtn) submitBtn.disabled = false;
                 }
             });
         });
