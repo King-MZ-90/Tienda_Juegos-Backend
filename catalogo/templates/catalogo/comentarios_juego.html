@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+
+{% block title %}Comentarios — {{ juego.titulo }}{% endblock %}
+
+{% block content %}
+<section class="comentarios-pagina">
+    <div class="detalle-volver comentarios-nav-acciones">
+        <a href="{% url 'catalogo:detalle_juego' juego.slug %}" class="btn btn-secondary">← Volver al producto</a>
+        {% if juego.tipo_producto == "fisico" %}
+            <a href="{% url 'catalogo:lista_herramientas' %}" class="btn btn-secondary">Ir a herramientas</a>
+        {% else %}
+            <a href="{% url 'catalogo:lista_juegos' %}" class="btn btn-secondary">Ir al catálogo</a>
+        {% endif %}
+    </div>
+
+    <div class="comentarios-resumen-producto">
+        <div class="comentarios-producto-izq">
+            {% if juego.portada %}
+                <img src="{{ juego.portada.url }}" alt="{{ juego.titulo }}" class="comentarios-mini-portada">
+            {% else %}
+                <div class="comentarios-mini-portada comentarios-sin-portada">Sin portada</div>
+            {% endif %}
+
+            <div>
+                <h1 class="comentarios-titulo">{{ juego.titulo }}</h1>
+                <p class="meta">
+                    {{ juego.get_tipo_producto_display }}
+                    {% if juego.categoria %}· {{ juego.categoria.nombre }}{% endif %}
+                </p>
+            </div>
+        </div>
+
+        <div class="comentarios-promedio-box">
+            {% if juego.total_resenas > 0 %}
+                <span class="badge badge-rating">★ {{ juego.promedio_calificacion }} / 5</span>
+                <span class="seccion-sub">{{ juego.total_resenas }} comentario{{ juego.total_resenas|pluralize:"s" }}</span>
+            {% else %}
+                <span class="badge badge-sin-rating">Sin valoraciones aún</span>
+                <span class="seccion-sub">0 comentarios</span>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="comentarios-grid">
+        <div class="comentarios-columna-form">
+            {% if user.is_authenticated %}
+                <form method="post" action="{% url 'catalogo:guardar_resena' juego.slug %}" class="resena-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{% url 'catalogo:comentarios_juego' juego.slug %}">
+
+                    <h2>{% if resena_usuario %}Editar tu comentario{% else %}Escribir un comentario{% endif %}</h2>
+
+                    <div>
+                        <span class="detalle-dato-label">Tu valoración (1 a 5 estrellas)</span>
+                        <div class="estrellas-selector" role="radiogroup" aria-label="Calificación de 1 a 5 estrellas">
+                            {% for valor in estrellas_opciones %}
+                                <input
+                                    type="radio"
+                                    name="calificacion"
+                                    id="estrella-{{ valor }}"
+                                    value="{{ valor }}"
+                                    class="estrella-radio"
+                                    {% if resena_usuario and resena_usuario.calificacion == valor %}checked{% elif not resena_usuario and valor == 5 %}checked{% endif %}
+                                >
+                                <label for="estrella-{{ valor }}" class="estrella-label" title="{{ valor }} estrella{{ valor|pluralize:'s' }}">★</label>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="id_comentario" class="detalle-dato-label">Comentario</label>
+                        <textarea
+                            name="comentario"
+                            id="id_comentario"
+                            rows="4"
+                            maxlength="1000"
+                            placeholder="Comparte qué te pareció este producto..."
+                            required
+                        >{% if resena_usuario %}{{ resena_usuario.comentario }}{% endif %}</textarea>
+                    </div>
+
+                    <div class="resena-form-acciones">
+                        <button type="submit" class="btn">
+                            {% if resena_usuario %}Actualizar comentario{% else %}Publicar comentario{% endif %}
+                        </button>
+                    </div>
+                </form>
+            {% else %}
+                <div class="resena-form">
+                    <h2>Participa con tu opinión</h2>
+                    <p class="entrega-estado">
+                        <a href="{% url 'usuarios:login' %}">Inicia sesión</a> para calificar con estrellas y publicar un comentario.
+                    </p>
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="comentarios-columna-lista">
+            <div class="seccion-header">
+                <h2>Comentarios de usuarios</h2>
+                <span class="seccion-sub">{{ resenas|length }} publicado{{ resenas|length|pluralize:"s" }}</span>
+            </div>
+
+            {% if resenas %}
+                <div class="resenas-lista">
+                    {% for resena in resenas %}
+                        <article class="resena-item">
+                            <div class="resena-item-header">
+                                <div>
+                                    <strong>{{ resena.usuario.username }}</strong>
+                                    <span class="resena-estrellas" aria-label="{{ resena.calificacion }} de 5 estrellas">
+                                        {% for _ in "12345" %}
+                                            {% if forloop.counter <= resena.calificacion %}★{% else %}☆{% endif %}
+                                        {% endfor %}
+                                    </span>
+                                </div>
+
+                                <div class="resena-meta-derecha">
+                                    <span class="resena-fecha">{{ resena.actualizado_en|date:"d/m/Y H:i" }}</span>
+                                    {% if user.is_authenticated and resena.usuario_id == user.id %}
+                                        <form method="post" action="{% url 'catalogo:eliminar_resena' resena.id %}" class="inline-form">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-secondary btn-sm">Eliminar</button>
+                                        </form>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <p class="resena-texto">{{ resena.comentario }}</p>
+                        </article>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="meta-bar">
+                    <p>Este producto todavía no tiene comentarios. ¡Sé el primero en dejar uno!</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}

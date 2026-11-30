@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Categoria, HistorialProducto, Juego, Plataforma
+from .models import Categoria, HistorialProducto, Juego, Plataforma, Resena
 
 
 @admin.register(Categoria)
@@ -38,6 +38,12 @@ class HistorialProductoInline(admin.TabularInline):
         return False
 
 
+class ResenaInline(admin.TabularInline):
+    model = Resena
+    extra = 0
+    readonly_fields = ("usuario", "calificacion", "comentario", "creado_en")
+
+
 @admin.register(Juego)
 class JuegoAdmin(admin.ModelAdmin):
     list_display = (
@@ -56,7 +62,7 @@ class JuegoAdmin(admin.ModelAdmin):
     search_fields = ("titulo", "marca", "descripcion")
     prepopulated_fields = {"slug": ("titulo",)}
     filter_horizontal = ("plataformas",)
-    inlines = [HistorialProductoInline]
+    inlines = [ResenaInline, HistorialProductoInline]
     fieldsets = (
         (
             "Información general",
@@ -138,6 +144,13 @@ class JuegoAdmin(admin.ModelAdmin):
                 descuento_nuevo=obj.descuento_porcentaje,
                 motivo=" | ".join(cambios),
             )
+
+
+@admin.register(Resena)
+class ResenaAdmin(admin.ModelAdmin):
+    list_display = ("juego", "usuario", "calificacion", "comentario", "actualizado_en")
+    list_filter = ("calificacion", "creado_en")
+    search_fields = ("juego__titulo", "usuario__username", "comentario")
 
 
 @admin.register(HistorialProducto)

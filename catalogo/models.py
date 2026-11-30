@@ -3,6 +3,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models import Avg
 from django.utils.text import slugify
 
 
@@ -94,6 +95,17 @@ class Juego(models.Model):
         factor = (Decimal("100") - Decimal(str(self.descuento_porcentaje))) / Decimal("100")
         return (precio_base * factor).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
+    @property
+    def promedio_calificacion(self):
+        resultado = self.resenas.aggregate(promedio=Avg("calificacion"))["promedio"]
+        if resultado is None:
+            return 0.0
+        return round(float(resultado), 1)
+
+    @property
+    def total_resenas(self):
+        return self.resenas.count()
+
     def save(self, *args, **kwargs):
         if not self.slug:
             base_slug = slugify(self.titulo)
@@ -107,6 +119,40 @@ class Juego(models.Model):
 
     def __str__(self):
         return self.titulo
+
+
+class Resena(models.Model):
+    juego = models.ForeignKey(
+        Juego,
+        on_delete=models.CASCADE,
+        related_name="resenas",
+    )
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="resenas_productos",
+    )
+    calificacion = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+        help_text="Valoración de 1 a 5 estrellas.",
+    )
+    comentario = models.TextField(max_length=1000)
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Reseña"
+        verbose_name_plural = "Reseñas"
+        ordering = ["-actualizado_en"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["juego", "usuario"],
+                name="unique_resena_usuario_juego",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.juego.titulo} - {self.usuario.username} ({self.calificacion}/5)"
 
 
 class HistorialProducto(models.Model):
