@@ -25,6 +25,7 @@ def _preparar_items(queryset):
         item.rating_redondeado = (
             round(float(item.rating_promedio), 1) if item.rating_promedio else 0.0
         )
+        item.rating_entero = int(round(item.rating_redondeado))
     return items
 
 
@@ -41,6 +42,7 @@ def _construir_catalogo(request, tipo_fijo=None):
     buscar = (request.GET.get("q") or "").strip()
     categoria_slug = (request.GET.get("categoria") or "").strip()
     plataforma_slug = (request.GET.get("plataforma") or "").strip()
+    marca_filtro = (request.GET.get("marca") or "").strip()
     tipo_filtro = (request.GET.get("tipo") or "").strip()
 
     qs = base_qs
@@ -57,6 +59,9 @@ def _construir_catalogo(request, tipo_fijo=None):
     if plataforma_slug:
         qs = qs.filter(plataformas__slug=plataforma_slug)
 
+    if marca_filtro:
+        qs = qs.filter(marca__iexact=marca_filtro)
+
     if not tipo_fijo and tipo_filtro in {
         Juego.TipoProducto.DIGITAL,
         Juego.TipoProducto.FISICO,
@@ -66,7 +71,11 @@ def _construir_catalogo(request, tipo_fijo=None):
     juegos = _preparar_items(qs.order_by("-creado_en"))
 
     hay_filtros = bool(
-        buscar or categoria_slug or plataforma_slug or (not tipo_fijo and tipo_filtro)
+        buscar
+        or categoria_slug
+        or plataforma_slug
+        or marca_filtro
+        or (not tipo_fijo and tipo_filtro)
     )
     mejor_valorados = []
     con_ofertas = []
@@ -78,12 +87,12 @@ def _construir_catalogo(request, tipo_fijo=None):
                 prom_tmp=Avg("resenas__calificacion"),
                 cnt_tmp=Count("resenas", distinct=True),
             )
-            .order_by("-prom_tmp", "-cnt_tmp", "-creado_en")[:4]
+            .order_by("-prom_tmp", "-cnt_tmp", "-creado_en")[:5]
         )
         con_ofertas = _preparar_items(
             base_qs.filter(descuento_porcentaje__gt=0).order_by(
                 "-descuento_porcentaje", "-creado_en"
-            )[:4]
+            )[:5]
         )
 
     juegos_comprados_ids = set()
@@ -97,6 +106,17 @@ def _construir_catalogo(request, tipo_fijo=None):
             ).values_list("juego_id", flat=True)
         )
 
+    marcas_disponibles = list(
+        Juego.objects.filter(
+            activo=True,
+            tipo_producto=Juego.TipoProducto.FISICO,
+        )
+        .exclude(marca="")
+        .values_list("marca", flat=True)
+        .distinct()
+        .order_by("marca")
+    )
+
     categorias = Categoria.objects.order_by("nombre")
     plataformas = Plataforma.objects.order_by("nombre")
 
@@ -108,9 +128,11 @@ def _construir_catalogo(request, tipo_fijo=None):
         "juegos_comprados_ids": juegos_comprados_ids,
         "categorias": categorias,
         "plataformas": plataformas,
+        "marcas_disponibles": marcas_disponibles,
         "buscar": buscar,
         "categoria_seleccionada": categoria_slug,
         "plataforma_seleccionada": plataforma_slug,
+        "marca_seleccionada": marca_filtro,
         "tipo_seleccionado": tipo_fijo or tipo_filtro,
         "tipo_fijo": tipo_fijo,
     }

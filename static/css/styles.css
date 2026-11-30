@@ -1,14 +1,17 @@
 :root {
-    --bg: #0f172a;
-    --surface: #1e293b;
-    --surface-soft: #273549;
-    --text: #f8fafc;
-    --muted: #94a3b8;
-    --accent: #38bdf8;
-    --accent-hover: #0ea5e9;
-    --border: #334155;
-    --success: #22c55e;
-    --star: #facc15;
+    --bg: #f3f4f6;
+    --surface: #ffffff;
+    --surface-soft: #f9fafb;
+    --nav-dark: #0d0f18;
+    --nav-sub: #171b2b;
+    --text: #111827;
+    --muted: #6b7280;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --promo: #ef4444;
+    --border: #e5e7eb;
+    --success: #16a34a;
+    --star: #f59e0b;
 }
 
 *,
@@ -19,6 +22,7 @@
 
 body {
     margin: 0;
+    min-height: 100vh;
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     background-color: var(--bg);
     color: var(--text);
@@ -26,12 +30,12 @@ body {
 }
 
 a {
-    color: var(--accent);
+    color: var(--text);
     text-decoration: none;
 }
 
 a:hover {
-    text-decoration: underline;
+    color: var(--accent);
 }
 
 .sr-only {
@@ -43,12 +47,13 @@ a:hover {
 }
 
 /* =========================================
-   BARRA DE NAVEGACIÓN (2 FILAS) Y DROPDOWNS
+   BARRA DE NAVEGACIÓN ESTILO G2A (OSCURA)
    ========================================= */
 .site-header,
 .navbar {
-    background-color: var(--surface);
-    border-bottom: 1px solid var(--border);
+    background-color: var(--nav-dark);
+    color: #ffffff;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .navbar-top {
@@ -56,14 +61,17 @@ a:hover {
 }
 
 .navbar-sub {
-    background-color: var(--surface-soft);
-    border-top: 1px solid var(--border);
+    background-color: var(--nav-sub);
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     padding: 0.55rem 1.5rem;
+    position: relative;
+    z-index: 900;
 }
 
 .nav-bar,
 .navbar-container {
-    max-width: 1100px;
+    max-width: 1280px;
     margin: 0 auto;
     display: flex;
     flex-wrap: wrap;
@@ -74,6 +82,21 @@ a:hover {
 
 .navbar-sub-inner {
     width: 100%;
+    position: relative;
+}
+
+.nav-brand {
+    color: #ffffff;
+    font-weight: 900;
+    font-size: 1.25rem;
+    letter-spacing: 0.06em;
+    padding: 0.25rem 0.65rem 0.25rem 0;
+    border-right: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.nav-brand:hover {
+    color: #60a5fa;
+    text-decoration: none;
 }
 
 .nav-links,
@@ -84,95 +107,136 @@ a:hover {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.9rem;
+    gap: 0.55rem;
 }
 
-.nav-link,
-.nav-user {
-    color: var(--text);
+.site-header .nav-link {
+    color: #e5e7eb;
+    font-size: 0.9rem;
+    font-weight: 600;
     white-space: nowrap;
+    padding: 0.38rem 0.75rem;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 8px;
+    background-color: rgba(255, 255, 255, 0.05);
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 }
 
-.nav-link:hover {
-    color: var(--accent);
+.site-header .nav-link:hover {
+    color: #ffffff;
+    border-color: #60a5fa;
+    background-color: rgba(37, 99, 235, 0.25);
     text-decoration: none;
 }
 
-.nav-carrito-link {
-    font-weight: 600;
+.site-header .nav-user {
+    color: #9ca3af;
+    font-size: 0.88rem;
+    white-space: nowrap;
+    padding: 0.25rem 0.35rem;
+}
+
+.site-header .nav-carrito-link {
+    font-weight: 700;
+    border-color: #60a5fa;
+    background-color: rgba(37, 99, 235, 0.22);
+    color: #ffffff;
 }
 
 .nav-dropdown {
-    position: relative;
+    position: static;
     display: inline-flex;
     align-items: center;
 }
 
 .nav-dropdown-btn {
-    background-color: var(--surface);
-    border: 1px solid var(--border);
-    color: var(--text);
+    background-color: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #f9fafb;
     font: inherit;
-    font-size: 0.95rem;
+    font-size: 0.88rem;
+    font-weight: 600;
     cursor: pointer;
-    padding: 0.4rem 0.75rem;
+    padding: 0.38rem 0.8rem;
     border-radius: 8px;
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .nav-dropdown-btn:hover {
-    background-color: var(--border);
+    background-color: rgba(37, 99, 235, 0.28);
+    border-color: #60a5fa;
 }
 
 .nav-dropdown-menu {
     display: none;
     position: absolute;
-    top: calc(100% + 6px);
+    top: calc(100% + 8px);
     left: 0;
-    min-width: 210px;
-    padding: 0.4rem 0;
+    width: max-content;
+    min-width: 240px;
+    max-width: calc(100% - 145px);
+    padding: 0.55rem;
     border-radius: 10px;
-    background-color: var(--surface);
-    border: 1px solid var(--border);
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    background-color: var(--nav-dark);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
     z-index: 1000;
+    gap: 0.25rem 0.45rem;
 }
 
 .nav-dropdown:hover .nav-dropdown-menu,
 .nav-dropdown.open .nav-dropdown-menu {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
 }
 
 .nav-dropdown-menu a {
     display: block;
-    padding: 0.55rem 0.95rem;
-    color: var(--text);
-    font-size: 0.92rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 7px;
+    color: #e5e7eb;
+    font-size: 0.88rem;
     text-decoration: none;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .nav-dropdown-menu a:hover {
-    background-color: var(--surface-soft);
-    color: var(--accent);
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #60a5fa;
+}
+
+.nav-dropdown-ver-mas {
+    color: #60a5fa !important;
+    font-weight: 700;
+    background-color: rgba(37, 99, 235, 0.18);
+    border: 1px dashed rgba(96, 165, 250, 0.55);
 }
 
 .nav-dropdown-empty {
     display: block;
-    padding: 0.55rem 0.95rem;
-    color: var(--muted);
-    font-size: 0.88rem;
+    padding: 0.5rem 0.75rem;
+    color: #9ca3af;
+    font-size: 0.86rem;
+}
+
+@media (max-width: 640px) {
+    .nav-dropdown-menu {
+        max-width: 100%;
+        min-width: 100%;
+    }
 }
 
 /* =========================================
    LAYOUT GENERAL Y MENSAJES
    ========================================= */
 .container {
-    max-width: 1100px;
-    margin: 2rem auto;
+    max-width: 1280px;
+    margin: 1.5rem auto 2.5rem;
     padding: 0 1.5rem;
 }
 
@@ -180,7 +244,7 @@ a:hover {
     background-color: var(--surface);
     border: 1px solid var(--border);
     border-radius: 10px;
-    padding: 0.9rem 1.1rem;
+    padding: 0.95rem 1.15rem;
     margin-bottom: 1.5rem;
     color: var(--muted);
 }
@@ -220,45 +284,63 @@ a:hover {
 }
 
 /* =========================================
-   BOTONES, BADGES Y DESCUENTOS
+   BOTONES Y BADGES
    ========================================= */
 .btn,
 .btn-logout {
     background-color: var(--accent);
-    color: #082f49;
+    color: #ffffff;
     font-weight: 600;
-    border: none;
+    border: 1px solid var(--accent);
     border-radius: 8px;
-    padding: 0.5rem 0.9rem;
+    padding: 0.5rem 0.95rem;
     cursor: pointer;
     display: inline-block;
     text-decoration: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.btn:hover:not(:disabled),
-.btn-logout:hover:not(:disabled) {
+.site-header .btn-logout {
+    background-color: rgba(255, 255, 255, 0.06);
+    color: #f9fafb;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    padding: 0.36rem 0.78rem;
+    font-size: 0.88rem;
+}
+
+.btn:hover:not(:disabled) {
     background-color: var(--accent-hover);
+    border-color: var(--accent-hover);
+    color: #ffffff;
     text-decoration: none;
 }
 
+.site-header .btn-logout:hover:not(:disabled) {
+    background-color: rgba(239, 68, 68, 0.22);
+    border-color: #f87171;
+    color: #ffffff;
+}
+
 .btn:disabled {
-    opacity: 0.5;
+    opacity: 0.55;
     cursor: not-allowed;
 }
 
 .btn-secondary {
-    background-color: var(--surface-soft);
+    background-color: var(--surface);
     color: var(--text);
     border: 1px solid var(--border);
 }
 
 .btn-secondary:hover:not(:disabled) {
-    background-color: var(--border);
+    background-color: var(--surface-soft);
+    border-color: #9ca3af;
+    color: var(--text);
 }
 
 .btn-sm {
-    padding: 0.38rem 0.75rem;
-    font-size: 0.88rem;
+    padding: 0.36rem 0.75rem;
+    font-size: 0.85rem;
 }
 
 .btn-full {
@@ -268,73 +350,157 @@ a:hover {
     margin-top: 0.35rem;
 }
 
-.card-top-badges {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.4rem;
-    flex-wrap: wrap;
-}
-
 .badge {
     display: inline-block;
     font-size: 0.78rem;
     font-weight: 600;
-    padding: 0.2rem 0.55rem;
+    padding: 0.22rem 0.6rem;
     border-radius: 999px;
 }
 
 .badge-disponible {
-    background-color: rgba(34, 197, 94, 0.15);
-    color: #4ade80;
+    background-color: #dcfce7;
+    color: #15803d;
 }
 
 .badge-ultimas {
-    background-color: rgba(245, 158, 11, 0.18);
-    color: #fbbf24;
+    background-color: #fef3c7;
+    color: #b45309;
 }
 
 .badge-agotado {
-    background-color: rgba(239, 68, 68, 0.18);
-    color: #f87171;
+    background-color: #fee2e2;
+    color: #b91c1c;
 }
 
 .badge-rating {
-    background-color: rgba(250, 204, 21, 0.16);
-    color: var(--star);
+    background-color: #fef3c7;
+    color: #92400e;
 }
 
 .badge-sin-rating {
-    background-color: rgba(148, 163, 184, 0.14);
+    background-color: #f3f4f6;
     color: var(--muted);
-}
-
-.precio-bloque {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.45rem;
-    margin: 0.25rem 0;
 }
 
 .badge-descuento {
-    background-color: var(--success);
-    color: #052e16;
+    background-color: var(--promo);
+    color: #ffffff;
     font-weight: 700;
-    font-size: 0.85rem;
-    padding: 0.15rem 0.5rem;
-    border-radius: 6px;
+    font-size: 0.8rem;
+    padding: 0.15rem 0.45rem;
+    border-radius: 5px;
 }
 
 .precio-original {
-    color: var(--muted);
+    color: #9ca3af;
     text-decoration: line-through;
-    font-size: 0.9rem;
+    font-size: 0.82rem;
 }
 
 /* =========================================
-   SECCIONES DESTACADAS Y CATÁLOGO
+   ENCABEZADO G2A, FILTROS Y TARJETAS
    ========================================= */
+.g2a-hero-strip {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.15rem 1.25rem;
+    margin-bottom: 1.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+}
+
+.g2a-hero-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.g2a-hero-kicker {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+}
+
+.g2a-hero-title {
+    margin: 0.1rem 0 0;
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--text);
+}
+
+.filtros-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    flex: 1 1 480px;
+    justify-content: flex-end;
+    margin: 0;
+}
+
+.filtros-form input,
+.filtros-form select {
+    padding: 0.5rem 0.75rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background-color: var(--surface-soft);
+    color: var(--text);
+    font-size: 0.88rem;
+}
+
+.filtros-form input[type="text"] {
+    flex: 1 1 190px;
+}
+
+.filtros-form button {
+    background-color: var(--accent);
+    color: #ffffff;
+    font-weight: 700;
+    border: none;
+    border-radius: 8px;
+    padding: 0.52rem 1rem;
+    cursor: pointer;
+    font-size: 0.88rem;
+}
+
+.filtros-form button:hover {
+    background-color: var(--accent-hover);
+}
+
+.g2a-quick-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border);
+}
+
+.g2a-pill {
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 0.3rem 0.7rem;
+    border-radius: 999px;
+    background-color: var(--surface-soft);
+    color: #374151;
+    border: 1px solid var(--border);
+    transition: all 0.15s ease;
+}
+
+.g2a-pill:hover,
+.g2a-pill.active {
+    background-color: var(--nav-dark);
+    color: #ffffff;
+    border-color: var(--nav-dark);
+    text-decoration: none;
+}
+
 .catalogo-seccion {
     margin-bottom: 2.25rem;
 }
@@ -345,111 +511,118 @@ a:hover {
     justify-content: space-between;
     gap: 0.75rem;
     flex-wrap: wrap;
-    border-bottom: 1px solid var(--border);
-    padding-bottom: 0.45rem;
-    margin-bottom: 1.1rem;
+    margin-bottom: 1rem;
 }
 
 .seccion-header h2 {
     margin: 0;
-    font-size: 1.25rem;
+    font-size: 1.22rem;
+    font-weight: 800;
+    color: var(--text);
+}
+
+.seccion-link {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--accent);
+}
+
+.seccion-link:hover {
+    color: var(--accent-hover);
+    text-decoration: none;
 }
 
 .seccion-sub {
     color: var(--muted);
-    font-size: 0.88rem;
-}
-
-.barra-filtros,
-.filtros-form {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
-    align-items: center;
-    background-color: var(--surface);
-    border: 1px solid var(--border);
-    padding: 0.9rem 1rem;
-    border-radius: 10px;
-    margin: 1rem 0 1.5rem;
-}
-
-.input-buscar,
-.select-filtro,
-.filtros-form input,
-.filtros-form select {
-    padding: 0.55rem 0.75rem;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background-color: var(--bg);
-    color: var(--text);
-}
-
-.input-buscar,
-.filtros-form input[type="text"] {
-    flex: 1 1 220px;
-}
-
-.filtros-form button {
-    background-color: var(--accent);
-    color: #082f49;
+    font-size: 0.86rem;
     font-weight: 600;
-    border: none;
-    border-radius: 8px;
-    padding: 0.55rem 0.95rem;
-    cursor: pointer;
-}
-
-.filtros-form button:hover {
-    background-color: var(--accent-hover);
 }
 
 .juegos-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
-    gap: 1.25rem;
+    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+    gap: 1rem;
 }
 
-.juego-card {
-    position: relative;
+.g2a-card {
     background-color: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 1rem;
+    border-radius: 10px;
+    padding: 0.75rem;
     display: flex;
     flex-direction: column;
+    gap: 0.45rem;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.g2a-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 24px rgba(13, 15, 24, 0.1);
+    border-color: #cbd5e1;
+}
+
+.g2a-card-top {
+    display: flex;
+    align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
+    gap: 0.3rem;
+    min-height: 22px;
 }
 
-.juego-card-destacado {
-    border-color: rgba(250, 204, 21, 0.45);
+.g2a-badge-promo {
+    background-color: var(--promo);
+    color: #ffffff;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    padding: 0.16rem 0.45rem;
+    border-radius: 4px;
 }
 
-.juego-card-oferta {
-    border-color: rgba(34, 197, 94, 0.45);
+.g2a-badge-top {
+    background-color: #fef3c7;
+    color: #92400e;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.16rem 0.45rem;
+    border-radius: 4px;
 }
 
-.juego-card h2,
-.juego-card h3 {
-    font-size: 1.08rem;
-    margin: 0.2rem 0;
+.g2a-badge-tipo {
+    background-color: #eff6ff;
+    color: #1d4ed8;
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 0.16rem 0.45rem;
+    border-radius: 4px;
 }
 
-.juego-card p {
-    margin: 0.15rem 0;
+.g2a-card-rating {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--star);
 }
 
-.juego-card .meta {
-    font-size: 0.88rem;
-    color: var(--muted);
+.g2a-stock-tag {
+    font-size: 0.7rem;
+    font-weight: 700;
+}
+
+.g2a-stock-tag.ok {
+    color: var(--success);
+}
+
+.g2a-stock-tag.agotado {
+    color: var(--promo);
 }
 
 .juego-portada {
     width: 100%;
-    height: 240px;
+    height: 210px;
     object-fit: cover;
-    border-radius: 8px;
+    border-radius: 7px;
     display: block;
+    background-color: var(--surface-soft);
 }
 
 .sin-portada-link {
@@ -460,23 +633,97 @@ a:hover {
 
 .sin-portada {
     width: 100%;
-    height: 240px;
-    border-radius: 8px;
-    border: 1px dashed rgba(255, 255, 255, 0.25);
-    background-color: rgba(255, 255, 255, 0.04);
+    height: 210px;
+    border-radius: 7px;
+    border: 1px dashed #cbd5e1;
+    background-color: var(--surface-soft);
     color: var(--muted);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-weight: 600;
-    letter-spacing: 0.02em;
+    font-weight: 700;
+    font-size: 0.82rem;
+}
+
+.g2a-card-title {
+    font-size: 0.94rem;
+    font-weight: 700;
+    margin: 0.1rem 0 0;
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.g2a-card-meta {
+    font-size: 0.76rem;
+    color: var(--muted);
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.g2a-price-block {
+    margin-top: auto;
+    padding-top: 0.25rem;
+}
+
+.g2a-price-line {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.35rem;
 }
 
 .precio {
-    font-size: 1.1rem;
-    font-weight: 700;
-    color: var(--success);
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--text);
     margin: 0;
+}
+
+.g2a-discount-tag {
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: var(--promo);
+}
+
+.g2a-card-footer {
+    margin-top: 0.2rem;
+}
+
+.g2a-form-full {
+    display: block;
+    width: 100%;
+}
+
+.g2a-btn-buy {
+    width: 100%;
+    background-color: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+    font-size: 0.82rem;
+    font-weight: 700;
+    padding: 0.48rem 0.65rem;
+    border-radius: 7px;
+}
+
+.g2a-btn-buy:hover:not(:disabled) {
+    background-color: var(--accent-hover);
+    border-color: var(--accent-hover);
+}
+
+.g2a-btn-owned {
+    width: 100%;
+    background-color: #e5e7eb;
+    border-color: #d1d5db;
+    color: #4b5563;
+    font-size: 0.82rem;
+    font-weight: 700;
+    padding: 0.48rem 0.65rem;
+    border-radius: 7px;
 }
 
 .sin-resultados {
@@ -487,7 +734,7 @@ a:hover {
    DETALLE DE PRODUCTO Y RESEÑAS (5 ESTRELLAS)
    ========================================= */
 .detalle-juego {
-    margin-top: 1rem;
+    margin-top: 0.5rem;
 }
 
 .detalle-volver {
@@ -514,7 +761,7 @@ a:hover {
 .detalle-columna-izq {
     display: flex;
     flex-direction: column;
-    gap: 1.15rem;
+    gap: 1rem;
 }
 
 .detalle-portada img,
@@ -558,6 +805,7 @@ a:hover {
 
 .detalle-precio-grande {
     font-size: 1.3rem;
+    color: var(--accent);
 }
 
 .detalle-descripcion-box {
@@ -629,49 +877,16 @@ a:hover {
     gap: 0.75rem;
 }
 
-.detalle-acciones-panel .btn {
-    padding: 0.6rem 1.25rem;
-    font-size: 0.98rem;
-}
-
-.resenas-bajo-foto {
-    display: flex;
-    flex-direction: column;
-    gap: 0.85rem;
-    border-top: 1px solid var(--border);
-    padding-top: 1rem;
-}
-
-.resenas-cabecera-compacta {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-}
-
-.resenas-cabecera-compacta h2 {
-    margin: 0;
-    font-size: 1.08rem;
-}
-
 .resena-form {
-    background-color: var(--surface-soft);
+    background-color: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 1rem;
+    border-radius: 12px;
+    padding: 1.1rem;
     display: flex;
     flex-direction: column;
     gap: 0.65rem;
 }
 
-.resena-form h3 {
-    margin: 0;
-    font-size: 0.98rem;
-}
-
-/* En dirección row-reverse, los hermanos siguientes (~) en HTML son las estrellas de menor valor (a la derecha visualmente).
-   Usamos ~ para que al pasar el cursor o marcar una estrella se iluminen todas las que van desde esa hasta la 1ª. */
 .estrellas-selector {
     display: inline-flex;
     flex-direction: row-reverse;
@@ -693,7 +908,7 @@ a:hover {
 .estrellas-selector label.estrella-label {
     font-size: 1.75rem;
     line-height: 1;
-    color: #475569;
+    color: #d1d5db;
     cursor: pointer;
     user-select: none;
     transition: color 0.12s ease, transform 0.12s ease;
@@ -714,7 +929,7 @@ a:hover {
     padding: 0.6rem 0.75rem;
     border-radius: 8px;
     border: 1px solid var(--border);
-    background-color: var(--bg);
+    background-color: var(--surface-soft);
     color: var(--text);
     font: inherit;
     font-size: 0.92rem;
@@ -733,7 +948,7 @@ a:hover {
 }
 
 .resena-item {
-    background-color: var(--surface-soft);
+    background-color: var(--surface);
     border: 1px solid var(--border);
     border-radius: 10px;
     padding: 0.85rem 1rem;
@@ -773,15 +988,102 @@ a:hover {
 }
 
 /* =========================================
+   VISTA DEDICADA DE COMENTARIOS DEL JUEGO
+   ========================================= */
+.comentarios-pagina {
+    margin-top: 0.5rem;
+}
+
+.comentarios-nav-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    align-items: center;
+}
+
+.comentarios-resumen-producto {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.comentarios-producto-izq {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.comentarios-mini-portada {
+    width: 78px;
+    height: 78px;
+    object-fit: cover;
+    border-radius: 8px;
+    flex-shrink: 0;
+}
+
+.comentarios-sin-portada {
+    border: 1px dashed #d1d5db;
+    background-color: var(--surface-soft);
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.comentarios-titulo {
+    margin: 0 0 0.2rem;
+    font-size: 1.35rem;
+}
+
+.comentarios-promedio-box {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.25rem;
+}
+
+.comentarios-grid {
+    display: grid;
+    grid-template-columns: minmax(280px, 380px) 1fr;
+    gap: 1.5rem;
+    align-items: start;
+}
+
+@media (max-width: 820px) {
+    .comentarios-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .comentarios-promedio-box {
+        align-items: flex-start;
+    }
+}
+
+.comentarios-columna-form .resena-form h2 {
+    margin: 0;
+    font-size: 1.1rem;
+}
+
+/* =========================================
    CARRITO, ENTREGA Y CHECKOUT
    ========================================= */
 .tabla-carrito {
     width: 100%;
     border-collapse: collapse;
     background-color: var(--surface);
-    border-radius: 10px;
+    border-radius: 12px;
     overflow: hidden;
     margin-bottom: 1.25rem;
+    border: 1px solid var(--border);
 }
 
 .tabla-carrito th,
@@ -880,12 +1182,12 @@ a:hover {
 }
 
 /* =========================================
-   MODAL ESTILO STEAM ("¡AÑADIDO A TU CARRO!")
+   MODAL ("¡AÑADIDO A TU CARRO!")
    ========================================= */
 .modal-steam-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(2, 6, 23, 0.8);
+    background: rgba(13, 15, 24, 0.68);
     display: none;
     align-items: center;
     justify-content: center;
@@ -904,7 +1206,7 @@ a:hover {
     max-width: 580px;
     width: 100%;
     padding: 1.25rem 1.4rem;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+    box-shadow: 0 24px 60px rgba(13, 15, 24, 0.25);
 }
 
 .modal-steam-header {
@@ -1015,7 +1317,7 @@ a:hover {
     padding: 0.55rem 0.75rem;
     border-radius: 8px;
     border: 1px solid var(--border);
-    background-color: var(--bg);
+    background-color: var(--surface-soft);
     color: var(--text);
 }
 
@@ -1037,95 +1339,4 @@ a:hover {
 .logout-form {
     display: inline;
     margin: 0;
-}
-
-/* =========================================
-   VISTA DEDICADA DE COMENTARIOS DEL JUEGO
-   ========================================= */
-.comentarios-pagina {
-    margin-top: 1rem;
-}
-
-.comentarios-nav-acciones {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
-    align-items: center;
-}
-
-.comentarios-resumen-producto {
-    background-color: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 1rem 1.25rem;
-    margin-bottom: 1.5rem;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    flex-wrap: wrap;
-}
-
-.comentarios-producto-izq {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-}
-
-.comentarios-mini-portada {
-    width: 78px;
-    height: 78px;
-    object-fit: cover;
-    border-radius: 8px;
-    flex-shrink: 0;
-}
-
-.comentarios-sin-portada {
-    border: 1px dashed rgba(255, 255, 255, 0.25);
-    background-color: rgba(255, 255, 255, 0.04);
-    color: var(--muted);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.75rem;
-    font-weight: 600;
-}
-
-.comentarios-titulo {
-    margin: 0 0 0.2rem;
-    font-size: 1.35rem;
-}
-
-.comentarios-promedio-box {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 0.25rem;
-}
-
-.comentarios-grid {
-    display: grid;
-    grid-template-columns: minmax(280px, 380px) 1fr;
-    gap: 1.5rem;
-    align-items: start;
-}
-
-@media (max-width: 820px) {
-    .comentarios-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .comentarios-promedio-box {
-        align-items: flex-start;
-    }
-}
-
-.comentarios-columna-form .resena-form {
-    background-color: var(--surface);
-    margin-bottom: 0;
-}
-
-.comentarios-columna-form .resena-form h2 {
-    margin: 0;
-    font-size: 1.1rem;
 }
