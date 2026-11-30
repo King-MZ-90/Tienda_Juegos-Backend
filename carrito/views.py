@@ -15,7 +15,7 @@ from catalogo.models import HistorialProducto, Juego
 from .models import Carrito, DetallePedido, ItemCarrito, Pedido
 
 
-def _redirigir_a_origen(request):
+def _redirigir_a_origen(request, fallback="catalogo:lista_juegos"):
     referer = request.META.get("HTTP_REFERER")
     if referer and url_has_allowed_host_and_scheme(
         url=referer,
@@ -23,7 +23,18 @@ def _redirigir_a_origen(request):
         require_https=request.is_secure(),
     ):
         return redirect(referer)
-    return redirect("catalogo:lista_juegos")
+    return redirect(fallback)
+
+
+def _juegos_digitales_comprados_ids(usuario):
+    return set(
+        DetallePedido.objects.filter(
+            pedido__usuario=usuario,
+            pedido__estado=Pedido.EstadoPedido.COMPLETADO,
+            tipo_producto=Juego.TipoProducto.DIGITAL,
+            juego_id__isnull=False,
+        ).values_list("juego_id", flat=True)
+    )
 
 
 @login_required
@@ -143,6 +154,7 @@ def modalidad_entrega(request):
 def agregar_al_carrito(request, juego_id):
     es_ajax = request.headers.get("x-requested-with") == "XMLHttpRequest"
     juego = get_object_or_404(Juego, id=juego_id, activo=True)
+    es_digital = juego.tipo_producto == Juego.TipoProducto.DIGITAL
 
     if juego.stock <= 0:
         mensaje = f"{juego.titulo} no tiene stock disponible."
@@ -151,8 +163,15 @@ def agregar_al_carrito(request, juego_id):
         messages.warning(request, mensaje)
         return _redirigir_a_origen(request)
 
+    if es_digital and juego.id in _juegos_digitales_comprados_ids(request.user):
+        mensaje = f"Ya compraste {juego.titulo} (1 copia digital por persona)."
+        if es_ajax:
+            return JsonResponse({"ok": False, "mensaje": mensaje}, status=400)
+        messages.info(request, mensaje)
+        return _redirigir_a_origen(request)
+
     carrito, _ = Carrito.objects.get_or_create(usuario=request.user)
-    _, creado = ItemCarrito.objects.get_or_create(
+    item, creado = ItemCarrito.objects.get_or_create(
         carrito=carrito,
         juego=juego,
         defaults={"cantidad": 1},
@@ -162,10 +181,21 @@ def agregar_al_carrito(request, juego_id):
         mensaje = f"Se agregó {juego.titulo} al carrito."
         if not es_ajax:
             messages.success(request, mensaje)
-    else:
-        mensaje = f"{juego.titulo} ya está en tu carrito (1 copia por persona)."
+    elif es_digital:
+        mensaje = f"{juego.titulo} ya está en tu carrito (1 copia digital por persona)."
         if not es_ajax:
             messages.info(request, mensaje)
+    else:
+        if item.cantidad < juego.stock:
+            item.cantidad += 1
+            item.save(update_fields=["cantidad"])
+            mensaje = f"Se sumó otra unidad de {juego.titulo} ({item.cantidad} en carrito)."
+            if not es_ajax:
+                messages.success(request, mensaje)
+        else:
+            mensaje = f"Alcanzaste el stock máximo disponible de {juego.titulo} ({juego.stock})."
+            if not es_ajax:
+                messages.warning(request, mensaje)
 
     if es_ajax:
         return JsonResponse(
@@ -211,6 +241,22 @@ def procesar_pago(request):
 
     if not items:
         messages.info(request, "Tu carrito está vacío.")
+        return redirect("carrito:ver_carrito")
+
+    ya_comprados = _juegos_digitales_comprados_ids(request.user)
+    duplicados_digitales = [
+        item.juego.titulo
+        for item in items
+        if item.juego.tipo_producto == Juego.TipoProducto.DIGITAL
+        and (item.cantidad > 1 or item.juego_id in ya_comprados)
+    ]
+    if duplicados_digitales:
+        messages.warning(
+            request,
+            "Solo se permite 1 copia digital por persona para: "
+            + ", ".join(duplicados_digitales)
+            + ".",
+        )
         return redirect("carrito:ver_carrito")
 
     entrega_sesion = request.session.get("entrega_carrito", {})
@@ -373,6 +419,66 @@ def procesar_pago(request):
         f"¡Compra realizada con éxito! Pedido #{pedido.id} ({pedido.get_tipo_entrega_display()}) por ${pedido.total}.",
     )
     return redirect("carrito:mis_pedidos")
+
+
+@login_required
+@require_POST
+def cancelar_pedido(request, pedido_id):
+    with transaction.atomic():
+        pedido = get_object_or_404(
+            Pedido.objects.select_for_update().prefetch_related("detalles"),
+            id=pedido_id,
+            usuario=request.user,
+        )
+
+        if pedido.estado == Pedido.EstadoPedido.CANCELADO:
+            messages.info(request, f"El pedido #{pedido.id} ya se encuentra cancelado.")
+            return _redirigir_a_origen(request, fallback="carrito:mis_pedidos")
+
+        detalles = list(pedido.detalles.all())
+        juego_ids = [d.juego_id for d in detalles if d.juego_id]
+        juegos_bloqueados = {
+            juego.id: juego
+            for juego in Juego.objects.select_for_update().filter(id__in=juego_ids)
+        }
+
+        movimientos_reposicion = []
+        for detalle in detalles:
+            if not detalle.juego_id or detalle.juego_id not in juegos_bloqueados:
+                continue
+            juego = juegos_bloqueados[detalle.juego_id]
+            stock_anterior = juego.stock
+            stock_nuevo = stock_anterior + detalle.cantidad
+
+            juego.stock = F("stock") + detalle.cantidad
+            juego.save(update_fields=["stock"])
+
+            movimientos_reposicion.append(
+                HistorialProducto(
+                    juego=juego,
+                    usuario=request.user,
+                    tipo_movimiento=HistorialProducto.TipoMovimiento.AJUSTE,
+                    stock_anterior=stock_anterior,
+                    stock_nuevo=stock_nuevo,
+                    precio_anterior=juego.precio,
+                    precio_nuevo=juego.precio,
+                    descuento_anterior=juego.descuento_porcentaje,
+                    descuento_nuevo=juego.descuento_porcentaje,
+                    motivo=f"Reposición por cancelación - Pedido #{pedido.id}",
+                )
+            )
+
+        if movimientos_reposicion:
+            HistorialProducto.objects.bulk_create(movimientos_reposicion)
+
+        pedido.estado = Pedido.EstadoPedido.CANCELADO
+        pedido.save(update_fields=["estado"])
+
+    messages.success(
+        request,
+        f"Pedido #{pedido.id} cancelado y stock repuesto correctamente.",
+    )
+    return _redirigir_a_origen(request, fallback="carrito:mis_pedidos")
 
 
 @login_required

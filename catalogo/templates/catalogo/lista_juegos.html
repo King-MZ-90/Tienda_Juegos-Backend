@@ -1,115 +1,241 @@
 {% extends "base.html" %}
 
-{% block title %}{{ titulo_seccion|default:"Catálogo de Videojuegos" }}{% endblock %}
+{% block title %}{{ titulo_pagina|default:"Catálogo" }}{% endblock %}
 
 {% block content %}
-<section class="catalogo-header">
-    <h1>{{ titulo_seccion|default:"Catálogo de Videojuegos" }}</h1>
+<h1>{{ titulo_pagina|default:"Catálogo" }}</h1>
 
-    <form method="get" class="filtros-form">
-        <input
-            type="text"
-            name="q"
-            value="{{ q }}"
-            placeholder="{% if seccion_actual == 'herramientas' %}Buscar herramienta o marca...{% else %}Buscar videojuego...{% endif %}"
-        >
+<form method="get" class="filtros-form">
+    <input
+        type="text"
+        name="q"
+        value="{{ buscar }}"
+        placeholder="Buscar por título, descripción o marca..."
+    >
 
-        <select name="categoria">
-            <option value="">Todas las categorías</option>
-            {% for cat in categorias %}
-                <option value="{{ cat.slug }}" {% if categoria_activa == cat.slug %}selected{% endif %}>
-                    {{ cat.nombre }}
-                </option>
-            {% endfor %}
-        </select>
+    <select name="categoria">
+        <option value="">Todas las categorías</option>
+        {% for cat in categorias %}
+            <option value="{{ cat.slug }}" {% if categoria_seleccionada == cat.slug %}selected{% endif %}>
+                {{ cat.nombre }}
+            </option>
+        {% endfor %}
+    </select>
 
-        <select name="plataforma">
-            <option value="">Todas las plataformas</option>
-            {% for plat in plataformas %}
-                <option value="{{ plat.slug }}" {% if plataforma_activa == plat.slug %}selected{% endif %}>
-                    {{ plat.nombre }}
-                </option>
-            {% endfor %}
-        </select>
+    <select name="plataforma">
+        <option value="">Todas las plataformas</option>
+        {% for plat in plataformas %}
+            <option value="{{ plat.slug }}" {% if plataforma_seleccionada == plat.slug %}selected{% endif %}>
+                {{ plat.nombre }}
+            </option>
+        {% endfor %}
+    </select>
 
-        <button type="submit">Filtrar</button>
-    </form>
-</section>
+    <button type="submit">Filtrar</button>
+    {% if buscar or categoria_seleccionada or plataforma_seleccionada %}
+        <a href="{% if tipo_fijo == 'fisico' %}{% url 'catalogo:lista_herramientas' %}{% else %}{% url 'catalogo:lista_juegos' %}{% endif %}" class="btn btn-secondary">
+            Limpiar
+        </a>
+    {% endif %}
+</form>
 
-<div class="juegos-grid">
-    {% for juego in juegos %}
-        <article class="juego-card">
-            <div class="card-top">
-                {% if juego.stock <= 0 %}
-                    <span class="badge badge-agotado">Agotado</span>
-                {% elif juego.stock <= 3 %}
-                    <span class="badge badge-ultimas">Últimas copias</span>
-                {% else %}
-                    <span class="badge badge-disponible">Disponible</span>
-                {% endif %}
-            </div>
+{% if not hay_filtros and mejor_valorados %}
+    <section class="catalogo-seccion">
+        <div class="seccion-header">
+            <h2>★ Mejor valorados</h2>
+            <span class="seccion-sub">Los favoritos de la comunidad</span>
+        </div>
 
-            {% if juego.portada %}
-                <a href="{% url 'catalogo:detalle_juego' juego.slug %}">
-                    <img src="{{ juego.portada.url }}" alt="{{ juego.titulo }}" class="juego-portada">
-                </a>
-            {% else %}
-                <a href="{% url 'catalogo:detalle_juego' juego.slug %}" class="sin-portada-link">
-                    <div class="sin-portada">Sin portada</div>
-                </a>
-            {% endif %}
+        <div class="juegos-grid">
+            {% for juego in mejor_valorados %}
+                <article class="juego-card juego-card-destacado">
+                    <div class="card-top-badges">
+                        <span class="badge badge-rating">★ {{ juego.rating_redondeado }} ({{ juego.rating_total }})</span>
+                        {% if juego.stock <= 0 %}
+                            <span class="badge badge-agotado">Agotado</span>
+                        {% endif %}
+                    </div>
 
-            <h2>
-                <a href="{% url 'catalogo:detalle_juego' juego.slug %}">{{ juego.titulo }}</a>
-            </h2>
-
-            {% if juego.tiene_descuento %}
-                <div class="precio-bloque">
-                    <span class="badge-descuento">-{{ juego.descuento_porcentaje }}%</span>
-                    <span class="precio-original">${{ juego.precio }}</span>
-                    <span class="precio">${{ juego.precio_final }}</span>
-                </div>
-            {% else %}
-                <p class="precio">${{ juego.precio }}</p>
-            {% endif %}
-
-            <p><strong>Stock:</strong> {{ juego.stock }}</p>
-
-            {% if juego.tipo_producto == "fisico" %}
-                <p><strong>Marca:</strong> {{ juego.marca|default:"Genérica" }}</p>
-                <p>
-                    <strong>Garantía:</strong>
-                    {% if juego.garantia_meses %}
-                        {{ juego.garantia_meses }} meses
+                    {% if juego.portada %}
+                        <a href="{% url 'catalogo:detalle_juego' juego.slug %}" class="sin-portada-link">
+                            <img src="{{ juego.portada.url }}" alt="{{ juego.titulo }}" class="juego-portada">
+                        </a>
                     {% else %}
-                        Sin garantía
+                        <a href="{% url 'catalogo:detalle_juego' juego.slug %}" class="sin-portada-link">
+                            <div class="sin-portada">Sin portada</div>
+                        </a>
                     {% endif %}
-                </p>
-            {% else %}
-                <p><strong>Categoría:</strong> {{ juego.categoria|default:"Sin categoría" }}</p>
-                <p>
-                    <strong>Plataformas:</strong>
-                    {% for p in juego.plataformas.all %}{{ p.nombre }}{% if not forloop.last %}, {% endif %}{% empty %}N/A{% endfor %}
-                </p>
-            {% endif %}
 
-            {% if juego.stock > 0 and juego.activo %}
-                <form method="post" action="{% url 'carrito:agregar' juego.id %}" class="form-agregar-carrito">
-                    {% csrf_token %}
-                    <button type="submit" class="btn">Agregar al carrito</button>
-                </form>
-            {% else %}
-                <button type="button" class="btn" disabled>Sin stock</button>
-            {% endif %}
-        </article>
-    {% empty %}
-        <p class="sin-resultados">
-            {% if seccion_actual == "herramientas" %}
-                No hay herramientas disponibles con esos filtros por el momento.
-            {% else %}
-                No hay videojuegos disponibles con esos filtros por el momento.
-            {% endif %}
-        </p>
-    {% endfor %}
-</div>
+                    <h3>
+                        <a href="{% url 'catalogo:detalle_juego' juego.slug %}">{{ juego.titulo }}</a>
+                    </h3>
+
+                    {% if juego.tiene_descuento %}
+                        <div class="precio-bloque">
+                            <span class="badge-descuento">-{{ juego.descuento_porcentaje }}%</span>
+                            <span class="precio-original">${{ juego.precio }}</span>
+                            <span class="precio">${{ juego.precio_con_descuento }}</span>
+                        </div>
+                    {% else %}
+                        <p class="precio">${{ juego.precio }}</p>
+                    {% endif %}
+
+                    <div class="detalle-acciones">
+                        {% if juego.stock <= 0 %}
+                            <button type="button" class="btn" disabled>Sin stock</button>
+                        {% elif juego.tipo_producto != "fisico" and juego.id in juegos_comprados_ids %}
+                            <button type="button" class="btn" disabled>Ya comprado</button>
+                        {% else %}
+                            <form method="post" action="{% url 'carrito:agregar' juego.id %}" class="form-agregar-carrito">
+                                {% csrf_token %}
+                                <button type="submit" class="btn">Agregar al carrito</button>
+                            </form>
+                        {% endif %}
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    </section>
+{% endif %}
+
+{% if not hay_filtros and con_ofertas %}
+    <section class="catalogo-seccion">
+        <div class="seccion-header">
+            <h2>🔥 Ofertas especiales</h2>
+            <span class="seccion-sub">Descuentos activos por tiempo limitado</span>
+        </div>
+
+        <div class="juegos-grid">
+            {% for juego in con_ofertas %}
+                <article class="juego-card juego-card-oferta">
+                    <div class="card-top-badges">
+                        <span class="badge-descuento">-{{ juego.descuento_porcentaje }}%</span>
+                        {% if juego.rating_total > 0 %}
+                            <span class="badge badge-rating">★ {{ juego.rating_redondeado }}</span>
+                        {% endif %}
+                    </div>
+
+                    {% if juego.portada %}
+                        <a href="{% url 'catalogo:detalle_juego' juego.slug %}" class="sin-portada-link">
+                            <img src="{{ juego.portada.url }}" alt="{{ juego.titulo }}" class="juego-portada">
+                        </a>
+                    {% else %}
+                        <a href="{% url 'catalogo:detalle_juego' juego.slug %}" class="sin-portada-link">
+                            <div class="sin-portada">Sin portada</div>
+                        </a>
+                    {% endif %}
+
+                    <h3>
+                        <a href="{% url 'catalogo:detalle_juego' juego.slug %}">{{ juego.titulo }}</a>
+                    </h3>
+
+                    <div class="precio-bloque">
+                        <span class="precio-original">${{ juego.precio }}</span>
+                        <span class="precio">${{ juego.precio_con_descuento }}</span>
+                    </div>
+
+                    <div class="detalle-acciones">
+                        {% if juego.stock <= 0 %}
+                            <button type="button" class="btn" disabled>Sin stock</button>
+                        {% elif juego.tipo_producto != "fisico" and juego.id in juegos_comprados_ids %}
+                            <button type="button" class="btn" disabled>Ya comprado</button>
+                        {% else %}
+                            <form method="post" action="{% url 'carrito:agregar' juego.id %}" class="form-agregar-carrito">
+                                {% csrf_token %}
+                                <button type="submit" class="btn">Agregar al carrito</button>
+                            </form>
+                        {% endif %}
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    </section>
+{% endif %}
+
+<section class="catalogo-seccion">
+    <div class="seccion-header">
+        <h2>Todos los productos</h2>
+        <span class="seccion-sub">{{ juegos|length }} disponible{{ juegos|length|pluralize:"s" }}</span>
+    </div>
+
+    {% if juegos %}
+        <div class="juegos-grid">
+            {% for juego in juegos %}
+                <article class="juego-card">
+                    <div class="card-top-badges">
+                        {% if juego.stock <= 0 %}
+                            <span class="badge badge-agotado">Agotado</span>
+                        {% elif juego.stock <= 3 %}
+                            <span class="badge badge-ultimas">Últimas unidades</span>
+                        {% else %}
+                            <span class="badge badge-disponible">Disponible</span>
+                        {% endif %}
+
+                        {% if juego.rating_total > 0 %}
+                            <span class="badge badge-rating">★ {{ juego.rating_redondeado }} ({{ juego.rating_total }})</span>
+                        {% else %}
+                            <span class="badge badge-sin-rating">Sin reseñas</span>
+                        {% endif %}
+                    </div>
+
+                    {% if juego.portada %}
+                        <a href="{% url 'catalogo:detalle_juego' juego.slug %}" class="sin-portada-link">
+                            <img src="{{ juego.portada.url }}" alt="{{ juego.titulo }}" class="juego-portada">
+                        </a>
+                    {% else %}
+                        <a href="{% url 'catalogo:detalle_juego' juego.slug %}" class="sin-portada-link">
+                            <div class="sin-portada">Sin portada</div>
+                        </a>
+                    {% endif %}
+
+                    <h2>
+                        <a href="{% url 'catalogo:detalle_juego' juego.slug %}">{{ juego.titulo }}</a>
+                    </h2>
+
+                    {% if juego.tiene_descuento %}
+                        <div class="precio-bloque">
+                            <span class="badge-descuento">-{{ juego.descuento_porcentaje }}%</span>
+                            <span class="precio-original">${{ juego.precio }}</span>
+                            <span class="precio">${{ juego.precio_con_descuento }}</span>
+                        </div>
+                    {% else %}
+                        <p class="precio">${{ juego.precio }}</p>
+                    {% endif %}
+
+                    <p class="meta"><strong>Stock:</strong> {{ juego.stock }}</p>
+                    <p class="meta"><strong>Tipo:</strong> {{ juego.get_tipo_producto_display }}</p>
+
+                    {% if juego.tipo_producto == "fisico" %}
+                        <p class="meta"><strong>Marca:</strong> {{ juego.marca|default:"Genérica" }}</p>
+                        <p class="meta">
+                            <strong>Garantía:</strong>
+                            {% if juego.garantia_meses %}{{ juego.garantia_meses }} meses{% else %}Sin garantía{% endif %}
+                        </p>
+                    {% else %}
+                        <p class="meta"><strong>Categoría:</strong> {{ juego.categoria|default:"Sin categoría" }}</p>
+                        <p class="meta">
+                            <strong>Plataformas:</strong>
+                            {% for p in juego.plataformas.all %}{{ p.nombre }}{% if not forloop.last %}, {% endif %}{% empty %}N/A{% endfor %}
+                        </p>
+                    {% endif %}
+
+                    <div class="detalle-acciones">
+                        {% if juego.stock <= 0 %}
+                            <button type="button" class="btn" disabled>Sin stock</button>
+                        {% elif juego.tipo_producto != "fisico" and juego.id in juegos_comprados_ids %}
+                            <button type="button" class="btn" disabled>Ya comprado</button>
+                        {% else %}
+                            <form method="post" action="{% url 'carrito:agregar' juego.id %}" class="form-agregar-carrito">
+                                {% csrf_token %}
+                                <button type="submit" class="btn">Agregar al carrito</button>
+                            </form>
+                        {% endif %}
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="sin-resultados">No se encontraron productos con los filtros seleccionados.</p>
+    {% endif %}
+</section>
 {% endblock %}

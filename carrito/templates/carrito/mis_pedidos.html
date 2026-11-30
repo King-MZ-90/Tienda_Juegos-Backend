@@ -8,7 +8,16 @@
 {% if pedidos %}
     {% for pedido in pedidos %}
         <article class="meta-bar">
-            <h2>Pedido #{{ pedido.id }} — {{ pedido.get_estado_display }}</h2>
+            <div class="entrega-header">
+                <h2>Pedido #{{ pedido.id }} — {{ pedido.get_estado_display }}</h2>
+                {% if pedido.estado != "cancelado" %}
+                    <form method="post" action="{% url 'carrito:cancelar_pedido' pedido.id %}" class="inline-form">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-secondary btn-sm">Cancelar pedido</button>
+                    </form>
+                {% endif %}
+            </div>
+
             <p><strong>Fecha:</strong> {{ pedido.creado_en|date:"d/m/Y H:i" }}</p>
             <p><strong>Modalidad de entrega:</strong> {{ pedido.get_tipo_entrega_display }}</p>
 
