@@ -1,9 +1,15 @@
 {% extends "base.html" %}
 
-{% block title %}Tu Carrito{% endblock %}
+{% block title %}Mi Carrito{% endblock %}
 
 {% block content %}
-<h1>Tu Carrito</h1>
+<div class="store-top-bar">
+    <h1 class="store-page-title">Mi Carrito</h1>
+    <div>
+        <a href="{% url 'catalogo:lista_juegos' %}" class="btn btn-secondary btn-sm">Seguir viendo videojuegos</a>
+        <a href="{% url 'catalogo:lista_herramientas' %}" class="btn btn-secondary btn-sm">Ver herramientas</a>
+    </div>
+</div>
 
 {% if items %}
     <table class="tabla-carrito">
@@ -21,20 +27,18 @@
             {% for item in items %}
                 <tr>
                     <td>
-                        {% if item.juego.slug %}
-                            <a href="{% url 'catalogo:detalle_juego' item.juego.slug %}">{{ item.juego.titulo }}</a>
-                        {% else %}
-                            {{ item.juego.titulo }}
+                        <a href="{% url 'catalogo:detalle_juego' item.juego.slug %}">
+                            <strong>{{ item.juego.titulo }}</strong>
+                        </a>
+                        {% if item.juego.tiene_descuento %}
+                            <span class="badge-descuento">-{{ item.juego.descuento_porcentaje }}%</span>
                         {% endif %}
                     </td>
                     <td>{{ item.juego.get_tipo_producto_display }}</td>
                     <td>
+                        <strong>${{ item.juego.precio_final }}</strong>
                         {% if item.juego.tiene_descuento %}
-                            <span class="badge-descuento">-{{ item.juego.descuento_porcentaje }}%</span>
                             <span class="precio-original">${{ item.juego.precio }}</span>
-                            <strong>${{ item.precio_unitario }}</strong>
-                        {% else %}
-                            ${{ item.precio_unitario }}
                         {% endif %}
                     </td>
                     <td>{{ item.cantidad }}</td>
@@ -42,7 +46,7 @@
                     <td>
                         <form method="post" action="{% url 'carrito:eliminar_item' item.id %}" class="inline-form">
                             {% csrf_token %}
-                            <button type="submit" class="btn btn-secondary">Quitar</button>
+                            <button type="submit" class="btn btn-secondary btn-sm">Quitar</button>
                         </form>
                     </td>
                 </tr>
@@ -52,68 +56,67 @@
 
     <div class="carrito-footer-grid">
         <div class="carrito-entrega-panel">
-            {% if tiene_fisicos %}
-                <div class="entrega-header">
-                    <h2>Entrega de herramientas</h2>
+            <div class="entrega-header">
+                <h2>Modalidad de entrega</h2>
+                {% if tiene_fisicos %}
                     <a href="{% url 'carrito:modalidad_entrega' %}" class="btn btn-secondary btn-sm">
                         Configurar entrega
                     </a>
-                </div>
+                {% endif %}
+            </div>
 
+            {% if tiene_fisicos %}
                 {% if entrega_guardada.tipo_entrega == "retiro" %}
                     <p class="entrega-estado">
-                        <strong>Retiro en Tienda</strong>
-                        {% if entrega_guardada.sucursal_retiro %}— {{ entrega_guardada.sucursal_retiro }}{% endif %}
+                        <strong>Retiro en tienda:</strong> {{ entrega_guardada.sucursal_retiro|default:"Sucursal principal" }}
                     </p>
-                {% elif entrega_guardada.tipo_entrega == "envio" %}
+                {% elif entrega_guardada.direccion_envio %}
                     <p class="entrega-estado">
-                        <strong>Envío a Domicilio</strong>
-                        {% if entrega_guardada.direccion_envio %}
-                            — {{ entrega_guardada.direccion_envio }}{% if entrega_guardada.ciudad_envio %}, {{ entrega_guardada.ciudad_envio }}{% endif %}
-                        {% endif %}
+                        <strong>Envío a domicilio:</strong> {{ entrega_guardada.direccion_envio }}{% if entrega_guardada.ciudad_envio %}, {{ entrega_guardada.ciudad_envio }}{% endif %}
                     </p>
                 {% else %}
                     <p class="entrega-estado">
-                        Selecciona cómo deseas recibir tus herramientas físicas antes de pagar.
+                        <strong>Envío a domicilio pendiente:</strong> configura tu dirección antes de pagar productos físicos.
                     </p>
                 {% endif %}
-
-                {% if tiene_digitales %}
-                    <p class="entrega-nota">
-                        Los videojuegos digitales se entregan al terminar el pago.
-                    </p>
+                {% if entrega_guardada.notas %}
+                    <p class="entrega-nota"><strong>Notas:</strong> {{ entrega_guardada.notas }}</p>
                 {% endif %}
             {% else %}
-                <h2>Entrega digital</h2>
                 <p class="entrega-estado">
-                    Tu compra contiene solo productos digitales: se entregan al terminar el pago.
+                    <strong>Entrega digital directa:</strong> tu compra digital quedará asociada a tu cuenta al confirmarse el pago.
+                </p>
+            {% endif %}
+
+            {% if tiene_digitales %}
+                <p class="entrega-nota">
+                    Recuerda que los videojuegos digitales están limitados a <strong>1 copia por persona</strong>.
                 </p>
             {% endif %}
         </div>
 
-        <form method="post" action="{% url 'carrito:procesar_pago' %}" class="carrito-checkout-panel" id="form-checkout">
-            {% csrf_token %}
-
-            {% if not tiene_fisicos %}
-                <input type="hidden" name="tipo_entrega" value="digital">
-            {% endif %}
-
+        <div class="carrito-checkout-panel">
+            <h2>Resumen del pedido</h2>
             <div class="resumen-fila">
-                <span>Total de ítems:</span>
+                <span>Artículos en el carrito</span>
                 <strong>{{ carrito.total_items }}</strong>
             </div>
             <div class="resumen-fila resumen-total">
-                <span>Total a pagar:</span>
-                <span class="precio">${{ carrito.total_precio }}</span>
+                <span>Total a pagar</span>
+                <strong>${{ carrito.total_precio }}</strong>
             </div>
 
-            <button type="submit" class="btn btn-full">Confirmar y pagar</button>
-        </form>
+            <form method="post" action="{% url 'carrito:mp_iniciar' %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-full">
+                    Pagar con Mercado Pago
+                </button>
+            </form>
+        </div>
     </div>
 {% else %}
     <div class="meta-bar">
-        <p>Tu carrito está vacío por el momento.</p>
-        <a href="{% url 'catalogo:lista_juegos' %}" class="btn">Ir al catálogo</a>
+        <p style="margin: 0;">Tu carrito está vacío. Agrega videojuegos o herramientas desde el catálogo para comenzar.</p>
     </div>
 {% endif %}
 {% endblock %}

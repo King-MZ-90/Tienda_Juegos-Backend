@@ -3,38 +3,62 @@
 {% block title %}Mis Pedidos{% endblock %}
 
 {% block content %}
-<h1>Mis Pedidos</h1>
+<div class="store-top-bar">
+    <h1 class="store-page-title">{% if request.user.is_staff %}Pedidos{% else %}Mis Pedidos{% endif %}</h1>
+    <a href="{% url 'catalogo:lista_juegos' %}" class="btn btn-secondary btn-sm">Volver al catálogo</a>
+</div>
 
 {% if pedidos %}
     {% for pedido in pedidos %}
-        <article class="meta-bar">
-            <div class="entrega-header">
-                <h2>Pedido #{{ pedido.id }} — {{ pedido.get_estado_display }}</h2>
-                {% if pedido.estado != "cancelado" %}
-                    <form method="post" action="{% url 'carrito:cancelar_pedido' pedido.id %}" class="inline-form">
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn-secondary btn-sm">Cancelar pedido</button>
-                    </form>
+        <div class="pedido-card">
+            <div class="pedido-header">
+                <div>
+                    <h2>
+                        Pedido #{{ pedido.id }} —
+                        {% if pedido.tipo_entrega != "digital" and pedido.estado == "completado" or "[ENTREGADO]" in pedido.notas %}
+                            Entregado
+                        {% else %}
+                            {{ pedido.get_estado_display }}
+                        {% endif %}
+                    </h2>
+                    <p class="pedido-meta">
+                        <strong>Fecha:</strong> {{ pedido.creado_en|date:"d/m/Y H:i" }}
+                        {% if request.user.is_staff %}
+                            | <strong>Cliente:</strong> {{ pedido.usuario.username }}
+                        {% endif %}
+                    </p>
+                    <p class="pedido-meta">
+                        <strong>Modalidad de entrega:</strong> {{ pedido.get_tipo_entrega_display }}
+                        {% if pedido.tipo_entrega == "envio" %}
+                            {% if pedido.direccion_envio %}
+                                — {{ pedido.direccion_envio }}{% if pedido.ciudad_envio %}, {{ pedido.ciudad_envio }}{% endif %}
+                            {% endif %}
+                        {% elif pedido.tipo_entrega == "retiro" %}
+                            — {{ pedido.sucursal_retiro|default:"Sucursal principal" }}
+                        {% elif pedido.correo_entrega %}
+                            — {{ pedido.correo_entrega }}
+                        {% endif %}
+                    </p>
+                    {% if pedido.notas %}
+                        <p class="pedido-meta"><strong>Notas:</strong> {{ pedido.notas }}</p>
+                    {% endif %}
+                </div>
+
+                {% if pedido.tipo_entrega != "digital" and request.user.is_staff and pedido.estado != "cancelado" %}
+                    {% if pedido.estado == "completado" or "[ENTREGADO]" in pedido.notas %}
+                        <button type="button" class="btn btn-secondary btn-sm" disabled>
+                            Entregado
+                        </button>
+                    {% else %}
+                        <form method="post" action="{% url 'carrito:marcar_entregado' pedido.id %}" class="inline-form">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm">
+                                Marcar como entregado
+                            </button>
+                        </form>
+                    {% endif %}
                 {% endif %}
             </div>
-
-            <p><strong>Fecha:</strong> {{ pedido.creado_en|date:"d/m/Y H:i" }}</p>
-            <p><strong>Modalidad de entrega:</strong> {{ pedido.get_tipo_entrega_display }}</p>
-
-            {% if pedido.tipo_entrega == "digital" and pedido.correo_entrega %}
-                <p><strong>Correo de entrega:</strong> {{ pedido.correo_entrega }}</p>
-            {% elif pedido.tipo_entrega == "retiro" and pedido.sucursal_retiro %}
-                <p><strong>Sucursal de retiro:</strong> {{ pedido.sucursal_retiro }}</p>
-            {% elif pedido.tipo_entrega == "envio" %}
-                <p>
-                    <strong>Destino:</strong>
-                    {{ pedido.direccion_envio }}{% if pedido.ciudad_envio %}, {{ pedido.ciudad_envio }}{% endif %}
-                </p>
-            {% endif %}
-
-            {% if pedido.notas %}
-                <p><strong>Notas:</strong> {{ pedido.notas }}</p>
-            {% endif %}
 
             <table class="tabla-carrito">
                 <thead>
@@ -67,13 +91,12 @@
                 </tbody>
             </table>
 
-            <p class="precio"><strong>Total del pedido:</strong> ${{ pedido.total }}</p>
-        </article>
+            <p class="pedido-total"><strong>Total del pedido: ${{ pedido.total }}</strong></p>
+        </div>
     {% endfor %}
 {% else %}
     <div class="meta-bar">
-        <p>Aún no has realizado ningún pedido.</p>
-        <a href="{% url 'catalogo:lista_juegos' %}" class="btn">Explorar catálogo</a>
+        <p style="margin: 0;">Aún no tienes pedidos registrados.</p>
     </div>
 {% endif %}
 {% endblock %}

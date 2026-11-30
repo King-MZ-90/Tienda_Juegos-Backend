@@ -143,3 +143,9 @@ LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "catalogo:lista_juegos"
 
 LOGOUT_REDIRECT_URL = "catalogo:lista_juegos"
+
+MP_PUBLIC_KEY = os.environ.get("MP_PUBLIC_KEY", "")
+
+MP_ACCESS_TOKEN = os.environ.get("MP_ACCESS_TOKEN", "")
+
+MP_CURRENCY = os.environ.get("MP_CURRENCY", "CLP")

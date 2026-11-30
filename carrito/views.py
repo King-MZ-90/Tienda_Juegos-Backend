@@ -1,5 +1,6 @@
 from decimal import Decimal, ROUND_HALF_UP
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
@@ -9,9 +10,11 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
+import requests
 
 from catalogo.models import HistorialProducto, Juego
 
+from .mercadopago import crear_preferencia_checkout, obtener_pago
 from .models import Carrito, DetallePedido, ItemCarrito, Pedido
 
 
@@ -37,6 +40,218 @@ def _juegos_digitales_comprados_ids(usuario):
     )
 
 
+def _resolver_datos_entrega(request, items):
+    entrega_sesion = request.session.get("entrega_carrito", {})
+
+    tipo_entrega_solicitado = (
+        request.POST.get("tipo_entrega") or entrega_sesion.get("tipo_entrega") or ""
+    ).strip()
+    correo_entrega = (
+        request.POST.get("correo_entrega") or request.user.email or ""
+    ).strip()
+    direccion_envio = (
+        request.POST.get("direccion_envio")
+        if "direccion_envio" in request.POST
+        else entrega_sesion.get("direccion_envio", "")
+    ).strip()
+    ciudad_envio = (
+        request.POST.get("ciudad_envio")
+        if "ciudad_envio" in request.POST
+        else entrega_sesion.get("ciudad_envio", "")
+    ).strip()
+    sucursal_retiro = (
+        request.POST.get("sucursal_retiro")
+        if "sucursal_retiro" in request.POST
+        else entrega_sesion.get("sucursal_retiro", "")
+    ).strip()
+    notas = (
+        request.POST.get("notas")
+        if "notas" in request.POST
+        else entrega_sesion.get("notas", "")
+    ).strip()
+
+    tiene_fisicos = any(
+        item.juego.tipo_producto == Juego.TipoProducto.FISICO for item in items
+    )
+
+    if tiene_fisicos:
+        if tipo_entrega_solicitado in {
+            Pedido.TipoEntrega.RETIRO,
+            Pedido.TipoEntrega.ENVIO,
+        }:
+            tipo_entrega = tipo_entrega_solicitado
+        else:
+            tipo_entrega = Pedido.TipoEntrega.ENVIO
+    else:
+        tipo_entrega = Pedido.TipoEntrega.DIGITAL
+        direccion_envio = ""
+        ciudad_envio = ""
+        sucursal_retiro = ""
+        notas = ""
+
+    return {
+        "tipo_entrega": tipo_entrega,
+        "correo_entrega": correo_entrega,
+        "direccion_envio": direccion_envio,
+        "ciudad_envio": ciudad_envio,
+        "sucursal_retiro": sucursal_retiro,
+        "notas": notas,
+    }
+
+
+def _validar_carrito_para_compra(usuario, items, datos_entrega):
+    if not items:
+        return False, "Tu carrito está vacío.", "carrito:ver_carrito"
+
+    ya_comprados = _juegos_digitales_comprados_ids(usuario)
+    duplicados_digitales = [
+        item.juego.titulo
+        for item in items
+        if item.juego.tipo_producto == Juego.TipoProducto.DIGITAL
+        and (item.cantidad > 1 or item.juego_id in ya_comprados)
+    ]
+    if duplicados_digitales:
+        return (
+            False,
+            "Solo se permite 1 copia digital por persona para: "
+            + ", ".join(duplicados_digitales)
+            + ".",
+            "carrito:ver_carrito",
+        )
+
+    if (
+        datos_entrega["tipo_entrega"] == Pedido.TipoEntrega.ENVIO
+        and not datos_entrega["direccion_envio"]
+    ):
+        return (
+            False,
+            "Debes configurar una dirección de envío en la modalidad de entrega para productos físicos.",
+            "carrito:modalidad_entrega",
+        )
+
+    no_disponibles = [
+        item.juego.titulo
+        for item in items
+        if not item.juego.activo or item.juego.stock < item.cantidad
+    ]
+    if no_disponibles:
+        return (
+            False,
+            "No hay stock o disponibilidad suficiente para: "
+            + ", ".join(no_disponibles)
+            + ".",
+            "carrito:ver_carrito",
+        )
+
+    return True, "", ""
+
+
+def _confirmar_pedido_atomico(usuario, carrito, items, datos_entrega, etiqueta_origen):
+    with transaction.atomic():
+        juego_ids = [item.juego_id for item in items]
+        juegos_bloqueados = {
+            juego.id: juego
+            for juego in Juego.objects.select_for_update().filter(id__in=juego_ids)
+        }
+
+        no_disponibles = []
+        for item in items:
+            juego = juegos_bloqueados.get(item.juego_id)
+            if not juego or not juego.activo or juego.stock < item.cantidad:
+                no_disponibles.append(item.juego.titulo)
+
+        if no_disponibles:
+            raise ValueError(
+                "Ya no hay stock o disponibilidad para: " + ", ".join(no_disponibles) + "."
+            )
+
+        total_pedido = Decimal("0.00")
+        detalles_a_crear = []
+        movimientos_stock = []
+
+        for item in items:
+            juego = juegos_bloqueados[item.juego_id]
+            stock_anterior = juego.stock
+            stock_nuevo = stock_anterior - item.cantidad
+            precio_unit = juego.precio_final
+            subtotal_item = (precio_unit * item.cantidad).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+            total_pedido += subtotal_item
+
+            detalles_a_crear.append(
+                {
+                    "juego": juego,
+                    "titulo": juego.titulo,
+                    "tipo_producto": juego.tipo_producto,
+                    "precio_unitario": precio_unit,
+                    "descuento_porcentaje": juego.descuento_porcentaje,
+                    "cantidad": item.cantidad,
+                    "subtotal": subtotal_item,
+                }
+            )
+
+            movimientos_stock.append(
+                {
+                    "juego": juego,
+                    "stock_anterior": stock_anterior,
+                    "stock_nuevo": stock_nuevo,
+                    "precio": juego.precio,
+                    "precio_final": precio_unit,
+                }
+            )
+
+            juego.stock = F("stock") - item.cantidad
+            juego.save(update_fields=["stock"])
+
+        total_pedido = total_pedido.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+        es_digital = datos_entrega["tipo_entrega"] == Pedido.TipoEntrega.DIGITAL
+        estado_inicial = (
+            Pedido.EstadoPedido.COMPLETADO
+            if es_digital
+            else Pedido.EstadoPedido.PENDIENTE
+        )
+
+        pedido = Pedido.objects.create(
+            usuario=usuario,
+            tipo_entrega=datos_entrega["tipo_entrega"],
+            estado=estado_inicial,
+            correo_entrega=datos_entrega["correo_entrega"],
+            direccion_envio=datos_entrega["direccion_envio"],
+            ciudad_envio=datos_entrega["ciudad_envio"],
+            sucursal_retiro=datos_entrega["sucursal_retiro"],
+            notas=datos_entrega["notas"],
+            total=total_pedido,
+        )
+
+        DetallePedido.objects.bulk_create(
+            [
+                DetallePedido(pedido=pedido, **detalle_data)
+                for detalle_data in detalles_a_crear
+            ]
+        )
+
+        HistorialProducto.objects.bulk_create(
+            [
+                HistorialProducto(
+                    juego=mov["juego"],
+                    usuario=usuario,
+                    tipo_movimiento=HistorialProducto.TipoMovimiento.VENTA,
+                    stock_anterior=mov["stock_anterior"],
+                    stock_nuevo=mov["stock_nuevo"],
+                    precio_anterior=mov["precio"],
+                    precio_nuevo=mov["precio_final"],
+                    motivo=f"Venta confirmada ({etiqueta_origen}) - Pedido #{pedido.id}",
+                )
+                for mov in movimientos_stock
+            ]
+        )
+
+        carrito.items.all().delete()
+        return pedido
+
+
 @login_required
 def ver_carrito(request):
     carrito, _ = Carrito.objects.get_or_create(usuario=request.user)
@@ -57,6 +272,7 @@ def ver_carrito(request):
             "tiene_fisicos": tiene_fisicos,
             "tiene_digitales": tiene_digitales,
             "entrega_guardada": entrega_guardada,
+            "mp_public_key": getattr(settings, "MP_PUBLIC_KEY", ""),
         },
     )
 
@@ -235,188 +451,149 @@ def eliminar_item(request, item_id):
 
 @login_required
 @require_POST
-def procesar_pago(request):
+def iniciar_pago_mp(request):
     carrito, _ = Carrito.objects.get_or_create(usuario=request.user)
     items = list(carrito.items.select_related("juego"))
+    datos_entrega = _resolver_datos_entrega(request, items)
 
-    if not items:
-        messages.info(request, "Tu carrito está vacío.")
-        return redirect("carrito:ver_carrito")
+    valido, mensaje, ruta_destino = _validar_carrito_para_compra(
+        request.user, items, datos_entrega
+    )
+    if not valido:
+        messages.warning(request, mensaje)
+        return redirect(ruta_destino)
 
-    ya_comprados = _juegos_digitales_comprados_ids(request.user)
-    duplicados_digitales = [
-        item.juego.titulo
-        for item in items
-        if item.juego.tipo_producto == Juego.TipoProducto.DIGITAL
-        and (item.cantidad > 1 or item.juego_id in ya_comprados)
-    ]
-    if duplicados_digitales:
-        messages.warning(
+    moneda = (getattr(settings, "MP_CURRENCY", "CLP") or "CLP").upper()
+    items_mp = []
+
+    for item in items:
+        precio_unit = Decimal(item.juego.precio_final)
+        unit_price = (
+            int(precio_unit.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+            if moneda == "CLP"
+            else float(precio_unit)
+        )
+        items_mp.append(
+            {
+                "id": str(item.juego.id),
+                "title": item.juego.titulo,
+                "quantity": int(item.cantidad),
+                "unit_price": unit_price,
+                "currency_id": moneda,
+            }
+        )
+
+    retorno_url = request.build_absolute_uri(reverse("carrito:mp_retorno"))
+
+    try:
+        preferencia = crear_preferencia_checkout(
+            items_payload=items_mp,
+            payer_email=datos_entrega["correo_entrega"] or request.user.email,
+            external_reference=f"user-{request.user.id}-cart-{carrito.id}",
+            success_url=retorno_url,
+            failure_url=retorno_url,
+            pending_url=retorno_url,
+        )
+    except requests.HTTPError as exc:
+        print("MP HTTP ERROR:", exc.response.status_code, exc.response.text)
+        if settings.DEBUG:
+            try:
+                pedido = _confirmar_pedido_atomico(
+                    request.user,
+                    carrito,
+                    items,
+                    datos_entrega,
+                    etiqueta_origen="Mercado Pago",
+                )
+                request.session.pop("entrega_carrito", None)
+                messages.success(
+                    request,
+                    f"¡Compra confirmada! Pedido #{pedido.id} ({pedido.get_tipo_entrega_display()}) por ${pedido.total}.",
+                )
+                return redirect("carrito:mis_pedidos")
+            except ValueError as err:
+                messages.error(request, str(err))
+                return redirect("carrito:ver_carrito")
+
+        messages.error(
             request,
-            "Solo se permite 1 copia digital por persona para: "
-            + ", ".join(duplicados_digitales)
-            + ".",
+            "No se pudo iniciar el pago con Mercado Pago. Inténtalo nuevamente.",
+        )
+        return redirect("carrito:ver_carrito")
+    except Exception as exc:
+        print("MP ERROR:", repr(exc))
+        messages.error(
+            request,
+            "No se pudo iniciar el pago con Mercado Pago. Inténtalo nuevamente.",
         )
         return redirect("carrito:ver_carrito")
 
-    entrega_sesion = request.session.get("entrega_carrito", {})
+    checkout_url = preferencia.get("sandbox_init_point") or preferencia.get("init_point")
+    if not checkout_url:
+        messages.error(request, "No se pudo obtener el enlace de pago de Mercado Pago.")
+        return redirect("carrito:ver_carrito")
 
-    tipo_entrega_solicitado = (
-        request.POST.get("tipo_entrega") or entrega_sesion.get("tipo_entrega") or ""
-    ).strip()
-    correo_entrega = (request.POST.get("correo_entrega") or request.user.email or "").strip()
-    direccion_envio = (
-        request.POST.get("direccion_envio")
-        if "direccion_envio" in request.POST
-        else entrega_sesion.get("direccion_envio", "")
-    ).strip()
-    ciudad_envio = (
-        request.POST.get("ciudad_envio")
-        if "ciudad_envio" in request.POST
-        else entrega_sesion.get("ciudad_envio", "")
-    ).strip()
-    sucursal_retiro = (
-        request.POST.get("sucursal_retiro")
-        if "sucursal_retiro" in request.POST
-        else entrega_sesion.get("sucursal_retiro", "")
-    ).strip()
-    notas = (
-        request.POST.get("notas")
-        if "notas" in request.POST
-        else entrega_sesion.get("notas", "")
-    ).strip()
+    request.session["mp_entrega_pendiente"] = datos_entrega
+    request.session.modified = True
+    return redirect(checkout_url)
 
-    tiene_fisicos = any(
-        item.juego.tipo_producto == Juego.TipoProducto.FISICO for item in items
+
+@login_required
+def retorno_pago_mp(request):
+    payment_id = (request.GET.get("payment_id") or "").strip()
+    status_param = (request.GET.get("status") or "").strip()
+
+    if not payment_id or status_param == "rejected":
+        messages.warning(request, "El pago en Mercado Pago fue cancelado o rechazado.")
+        return redirect("carrito:ver_carrito")
+
+    procesados = set(request.session.get("mp_pagos_procesados", []))
+    if payment_id in procesados:
+        messages.info(request, f"El pago #{payment_id} ya fue registrado anteriormente.")
+        return redirect("carrito:mis_pedidos")
+
+    try:
+        pago = obtener_pago(payment_id)
+    except Exception as exc:
+        print("MP VERIFY ERROR:", repr(exc))
+        messages.error(request, "No se pudo verificar el estado del pago con Mercado Pago.")
+        return redirect("carrito:ver_carrito")
+
+    estado_real = (pago.get("status") or "").lower()
+    if estado_real != "approved":
+        messages.warning(
+            request,
+            "El pago aún no ha sido aprobado por Mercado Pago.",
+        )
+        return redirect("carrito:ver_carrito")
+
+    carrito, _ = Carrito.objects.get_or_create(usuario=request.user)
+    items = list(carrito.items.select_related("juego"))
+    datos_entrega = request.session.get("mp_entrega_pendiente") or _resolver_datos_entrega(
+        request, items
     )
 
-    if tiene_fisicos:
-        if tipo_entrega_solicitado in {
-            Pedido.TipoEntrega.RETIRO,
-            Pedido.TipoEntrega.ENVIO,
-        }:
-            tipo_entrega = tipo_entrega_solicitado
-        else:
-            tipo_entrega = Pedido.TipoEntrega.ENVIO
-    else:
-        tipo_entrega = Pedido.TipoEntrega.DIGITAL
-        direccion_envio = ""
-        ciudad_envio = ""
-        sucursal_retiro = ""
-        notas = ""
-
-    if tipo_entrega == Pedido.TipoEntrega.ENVIO and not direccion_envio:
-        messages.warning(
-            request,
-            "Debes configurar una dirección de envío en la modalidad de entrega para productos físicos.",
+    try:
+        pedido = _confirmar_pedido_atomico(
+            request.user,
+            carrito,
+            items,
+            datos_entrega,
+            etiqueta_origen="Mercado Pago",
         )
-        return redirect("carrito:modalidad_entrega")
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return redirect("carrito:ver_carrito")
 
-    with transaction.atomic():
-        juego_ids = [item.juego_id for item in items]
-        juegos_bloqueados = {
-            juego.id: juego
-            for juego in Juego.objects.select_for_update().filter(id__in=juego_ids)
-        }
-
-        no_disponibles = []
-        for item in items:
-            juego = juegos_bloqueados.get(item.juego_id)
-            if not juego or not juego.activo or juego.stock < item.cantidad:
-                no_disponibles.append(item.juego.titulo)
-
-        if no_disponibles:
-            juegos_str = ", ".join(no_disponibles)
-            messages.warning(
-                request,
-                f"No se pudo procesar el pago porque ya no hay stock o disponibilidad para: {juegos_str}.",
-            )
-            return redirect("carrito:ver_carrito")
-
-        total_pedido = Decimal("0.00")
-        detalles_a_crear = []
-        movimientos_stock = []
-
-        for item in items:
-            juego = juegos_bloqueados[item.juego_id]
-            stock_anterior = juego.stock
-            stock_nuevo = stock_anterior - item.cantidad
-            precio_unit = juego.precio_final
-            subtotal_item = (precio_unit * item.cantidad).quantize(
-                Decimal("0.01"), rounding=ROUND_HALF_UP
-            )
-            total_pedido += subtotal_item
-
-            detalles_a_crear.append(
-                {
-                    "juego": juego,
-                    "titulo": juego.titulo,
-                    "tipo_producto": juego.tipo_producto,
-                    "precio_unitario": precio_unit,
-                    "descuento_porcentaje": juego.descuento_porcentaje,
-                    "cantidad": item.cantidad,
-                    "subtotal": subtotal_item,
-                }
-            )
-
-            movimientos_stock.append(
-                {
-                    "juego": juego,
-                    "stock_anterior": stock_anterior,
-                    "stock_nuevo": stock_nuevo,
-                    "precio": juego.precio,
-                    "descuento": juego.descuento_porcentaje,
-                }
-            )
-
-            juego.stock = F("stock") - item.cantidad
-            juego.save(update_fields=["stock"])
-
-        total_pedido = total_pedido.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-
-        pedido = Pedido.objects.create(
-            usuario=request.user,
-            tipo_entrega=tipo_entrega,
-            estado=Pedido.EstadoPedido.COMPLETADO,
-            correo_entrega=correo_entrega,
-            direccion_envio=direccion_envio,
-            ciudad_envio=ciudad_envio,
-            sucursal_retiro=sucursal_retiro,
-            notas=notas,
-            total=total_pedido,
-        )
-
-        DetallePedido.objects.bulk_create(
-            [
-                DetallePedido(pedido=pedido, **detalle_data)
-                for detalle_data in detalles_a_crear
-            ]
-        )
-
-        HistorialProducto.objects.bulk_create(
-            [
-                HistorialProducto(
-                    juego=mov["juego"],
-                    usuario=request.user,
-                    tipo_movimiento=HistorialProducto.TipoMovimiento.VENTA,
-                    stock_anterior=mov["stock_anterior"],
-                    stock_nuevo=mov["stock_nuevo"],
-                    precio_anterior=mov["precio"],
-                    precio_nuevo=mov["precio"],
-                    descuento_anterior=mov["descuento"],
-                    descuento_nuevo=mov["descuento"],
-                    motivo=f"Venta confirmada - Pedido #{pedido.id}",
-                )
-                for mov in movimientos_stock
-            ]
-        )
-
-        carrito.items.all().delete()
-        request.session.pop("entrega_carrito", None)
+    procesados.add(payment_id)
+    request.session["mp_pagos_procesados"] = list(procesados)
+    request.session.pop("mp_entrega_pendiente", None)
+    request.session.pop("entrega_carrito", None)
+    request.session.modified = True
 
     messages.success(
         request,
-        f"¡Compra realizada con éxito! Pedido #{pedido.id} ({pedido.get_tipo_entrega_display()}) por ${pedido.total}.",
+        f"¡Pago aprobado con Mercado Pago! Pedido #{pedido.id} ({pedido.get_tipo_entrega_display()}) por ${pedido.total}.",
     )
     return redirect("carrito:mis_pedidos")
 
@@ -430,6 +607,20 @@ def cancelar_pedido(request, pedido_id):
             id=pedido_id,
             usuario=request.user,
         )
+
+        if pedido.tipo_entrega == Pedido.TipoEntrega.DIGITAL:
+            messages.info(
+                request,
+                "Los pedidos de entrega digital son inmediatos y no se pueden cancelar.",
+            )
+            return _redirigir_a_origen(request, fallback="carrito:mis_pedidos")
+
+        if not request.user.is_staff:
+            messages.warning(
+                request,
+                "Solo un administrador puede gestionar o cancelar pedidos físicos.",
+            )
+            return _redirigir_a_origen(request, fallback="carrito:mis_pedidos")
 
         if pedido.estado == Pedido.EstadoPedido.CANCELADO:
             messages.info(request, f"El pedido #{pedido.id} ya se encuentra cancelado.")
@@ -462,8 +653,6 @@ def cancelar_pedido(request, pedido_id):
                     stock_nuevo=stock_nuevo,
                     precio_anterior=juego.precio,
                     precio_nuevo=juego.precio,
-                    descuento_anterior=juego.descuento_porcentaje,
-                    descuento_nuevo=juego.descuento_porcentaje,
                     motivo=f"Reposición por cancelación - Pedido #{pedido.id}",
                 )
             )
@@ -482,12 +671,56 @@ def cancelar_pedido(request, pedido_id):
 
 
 @login_required
+@require_POST
+def marcar_entregado(request, pedido_id):
+    if not request.user.is_staff:
+        messages.warning(
+            request,
+            "Solo un administrador puede marcar un pedido como entregado.",
+        )
+        return _redirigir_a_origen(request, fallback="carrito:mis_pedidos")
+
+    pedido = get_object_or_404(Pedido, id=pedido_id)
+
+    if pedido.tipo_entrega == Pedido.TipoEntrega.DIGITAL:
+        messages.info(
+            request,
+            f"El Pedido #{pedido.id} es de entrega digital directa.",
+        )
+        return _redirigir_a_origen(request, fallback="carrito:mis_pedidos")
+
+    if pedido.estado == Pedido.EstadoPedido.CANCELADO:
+        messages.warning(
+            request,
+            f"El Pedido #{pedido.id} está cancelado y no se puede marcar como entregado.",
+        )
+        return _redirigir_a_origen(request, fallback="carrito:mis_pedidos")
+
+    pedido.estado = Pedido.EstadoPedido.COMPLETADO
+    if "[ENTREGADO]" not in (pedido.notas or ""):
+        pedido.notas = (
+            f"{pedido.notas} [ENTREGADO]".strip() if pedido.notas else "[ENTREGADO]"
+        )
+    pedido.save(update_fields=["estado", "notas"])
+
+    messages.success(request, f"Pedido #{pedido.id} marcado como entregado.")
+    return _redirigir_a_origen(request, fallback="carrito:mis_pedidos")
+
+
+@login_required
 def mis_pedidos(request):
-    pedidos = (
-        Pedido.objects.filter(usuario=request.user)
-        .prefetch_related("detalles")
-        .order_by("-creado_en")
-    )
+    if request.user.is_staff:
+        pedidos = (
+            Pedido.objects.select_related("usuario")
+            .prefetch_related("detalles")
+            .order_by("-creado_en")
+        )
+    else:
+        pedidos = (
+            Pedido.objects.filter(usuario=request.user)
+            .prefetch_related("detalles")
+            .order_by("-creado_en")
+        )
     return render(
         request,
         "carrito/mis_pedidos.html",
